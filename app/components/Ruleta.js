@@ -9,8 +9,9 @@ const PROYECTOS = [
   { img: 'fan-6', lineas: ['Conjunto', 'Habitacional', 'EMPART 5'], href: '/portafolio/empart-5' },
   { img: 'fan-5', lineas: ['Observatorio', 'Fisiográfico', 'Lomas Rocosas'], href: '/portafolio/observatorio' },
   { img: 'proyectos/ctac/01', lineas: ['Centro de', 'Talleres de', 'Agricultores'], href: '/portafolio/ctac' },
+  { img: 'proyectos/simulacion-minera/01', lineas: ['Simulación', 'Industrial', 'Minera'], href: '/portafolio/simulacion-minera' },
 ]
-const CASILLAS = 12 // las seis imágenes se repiten para completar la rueda
+const CASILLAS = 14 // las siete imágenes se repiten dos veces para completar la rueda
 const PASO = 360 / CASILLAS
 
 export default function Ruleta() {
