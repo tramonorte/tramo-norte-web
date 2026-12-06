@@ -73,4 +73,19 @@ export const PROYECTOS = [
       ['07', 1800, 1701], ['08', 1800, 754, 'p'], ['09', 1800, 799, 'p'], ['10', 1800, 697, 'p'],
     ],
   },
+  {
+    slug: 'simulacion-minera',
+    nombre: 'Simulación de Seguridad en Perforación',
+    sigla: 'ANIMACIÓN INDUSTRIAL 3D',
+    lugar: 'Gran minería, norte de Chile',
+    portada: '01',
+    texto: [
+      'Video de simulación desarrollado para una gran minera a partir de un incidente ocurrido en faena. El objetivo fue reconstruir el evento paso a paso y convertirlo en una herramienta clara de capacitación para los equipos de operación y mantenimiento.',
+      'Modelamos en Blender una perforadora y una cama Safe Load con sus componentes reales: mástil, barras de perforación, plataforma, barandas y elementos de sujeción. Cada pieza se trabajó a escala para que la animación mostrara con precisión las posiciones, distancias y movimientos involucrados.',
+      'La animación detalla el protocolo de seguridad completo, desde la primera alerta hasta el aislamiento del área, e identifica las piezas que intervienen en cada etapa. El resultado es un video fotorrealista con subtítulos que permite revisar el procedimiento sin exponer a nadie al riesgo.',
+    ],
+    imagenes: [
+      ['02', 1376, 752], ['03', 1972, 1186, 'p'],
+    ],
+  },
 ]
