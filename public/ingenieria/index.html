@@ -22,10 +22,10 @@ html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 var(--f);-webkit-font-smoothing:antialiased;overflow-x:clip}
 body::before{content:"";position:fixed;inset:-20vmax;z-index:-1;animation:tn-fondo 38s ease-in-out infinite alternate;background:radial-gradient(40vmax 30vmax at 15% 10%,rgba(255,196,120,.35),transparent 70%),radial-gradient(40vmax 30vmax at 85% 30%,rgba(120,170,255,.28),transparent 70%),radial-gradient(40vmax 30vmax at 50% 95%,rgba(230,210,180,.4),transparent 70%)}
 h1,h2,h3{font-weight:700;letter-spacing:-.02em;line-height:1.06;margin:0;text-wrap:balance}
-h1{font-size:clamp(36px,5.6vw,64px)}h2{font-size:clamp(30px,4vw,48px)}h3{font-size:20px}
+h1{font-size:clamp(34px,calc(var(--u)*50),60px)}h2{font-size:clamp(28px,calc(var(--u)*38),46px)}h3{font-size:20px}
 p{margin:.5em 0;max-width:62ch;text-wrap:pretty}
 .mute{color:var(--mute)}
-.wrap{max-width:1400px;margin:0 auto;padding:0 max(3vw,14px)}
+.wrap{max-width:var(--lienzo,1400px);margin:0 auto;padding:0 max(3vw,14px)}
 .glass{background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:0;box-shadow:var(--shadow),inset 0 1px 18px rgba(255,255,255,.35)}
 header.top{position:sticky;top:10px;z-index:30;margin:10px auto 0;max-width:max-content;border-radius:999px;padding:6px 8px 6px 18px;display:flex;gap:10px;align-items:center}
 .brand{font-weight:700;font-size:15px;white-space:nowrap}
@@ -145,12 +145,12 @@ section{padding:clamp(44px,7vw,96px) 0 0}
 .box ol{margin:.5em 0;padding-left:1.2em}.box li{margin:.35em 0}
 footer.x{display:none}
 /* Cabecera y pie de Tramo Norte */
-:root{--u:calc(min(100vw,1920px)/1366)}
-.tn-cab{position:fixed;z-index:100;top:calc(var(--u)*16);height:calc(var(--u)*75);left:calc(50vw - min(50vw,960px) + var(--u)*8);right:calc(50vw - min(50vw,960px) + var(--u)*8);border-radius:calc(var(--u)*38);color:#fff;font-family:var(--f);
+:root{--lienzo:min(100vw,max(1200px,80vw),1536px);--u:calc(var(--lienzo)/1366)}
+.tn-cab{position:fixed;z-index:100;top:calc(var(--u)*16);height:calc(var(--u)*75);left:calc(50% - var(--u)*675);right:calc(50% - var(--u)*675);border-radius:calc(var(--u)*38);color:#fff;font-family:var(--f);
  background:linear-gradient(180deg,rgba(128,128,128,.52),rgba(92,92,92,.58));-webkit-backdrop-filter:blur(22px) saturate(170%);backdrop-filter:blur(22px) saturate(170%);border:0;
  box-shadow:0 8px 30px rgba(0,0,0,.12);transition:background .4s,top .4s}
 .tn-cab.tn-bajo{top:calc(var(--u)*10);background:linear-gradient(180deg,rgba(112,112,112,.66),rgba(82,82,82,.72))}
-.tn-cab a{color:#fff;text-decoration:none}
+.tn-cab{line-height:normal}.tn-cab .tn-nav a{padding:0;border-radius:0}.tn-cab a{color:#fff;text-decoration:none}
 .tn-marca{display:flex;align-items:center;gap:calc(var(--u)*14);font-size:calc(var(--u)*16.6);letter-spacing:.06em;white-space:nowrap}
 .tn-cab .tn-marca{position:absolute;left:calc(var(--u)*24);top:0;height:100%}
 .tn-marca svg{width:calc(var(--u)*46);height:auto}
@@ -169,7 +169,7 @@ footer.x{display:none}
 .tn-intro p{font-size:18px}
 header.top{top:calc(var(--u)*100);margin-top:28px}
 .tn-pie{padding:64px max(3vw,14px) 24px}
-.tn-pie-caja{max-width:1400px;margin:0 auto;border-radius:47px;background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--edge);box-shadow:var(--shadow);color:var(--ink);padding:34px 48px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-items:center;font-size:15px}
+.tn-pie-caja{max-width:calc(var(--u)*1350);margin:0 auto;border-radius:47px;background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--edge);box-shadow:var(--shadow);color:var(--ink);padding:34px 48px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-items:center;font-size:15px}
 .tn-pie a{color:var(--ink)}.tn-pie p{margin:.3em 0}.tn-pie-h{font-size:18px}
 .tn-pie-m{display:grid;justify-items:end;text-align:right}.tn-pie-m .tn-marca{font-size:16px;gap:12px}.tn-pie-m svg{width:44px}
 .tn-pie .tn-marca{text-decoration:none}
