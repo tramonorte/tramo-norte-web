@@ -158,10 +158,10 @@ footer.x{display:none}
 .tn-nav a::after{content:'';position:absolute;left:0;right:0;bottom:calc(var(--u)*-6);height:1px;background:#fff;transform:scaleX(0);transform-origin:left;transition:transform .3s}
 .tn-nav a:hover::after,.tn-nav a[aria-current]::after{transform:scaleX(1)}
 .tn-nav a:nth-child(1){left:calc(var(--u)*420)}.tn-nav a:nth-child(2){left:calc(var(--u)*536)}.tn-nav a:nth-child(3){left:calc(var(--u)*684)}.tn-nav a:nth-child(4){left:calc(var(--u)*800)}.tn-nav a:nth-child(5){left:calc(var(--u)*918)}
-.tn-tema{position:absolute;left:calc(var(--u)*1012);top:calc(var(--u)*17);width:calc(var(--u)*41);height:calc(var(--u)*41);padding:calc(var(--u)*10);border:0;border-radius:50%;cursor:pointer;background:rgba(255,255,255,.14);color:#fff;transition:background .3s,color .3s}
+.tn-tema{position:absolute;left:calc(var(--u)*1012);top:calc(var(--u)*17);width:calc(var(--u)*41);height:calc(var(--u)*41);padding:calc(var(--u)*10);border-radius:50%;cursor:pointer;background:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,.06));border:1.5px solid rgba(255,255,255,.45);box-shadow:inset 0 2px 3px rgba(255,255,255,.35),inset 0 -3px 6px rgba(0,0,0,.1);color:#fff;transition:background .3s,color .3s}
 .tn-tema:hover{background:rgba(255,255,255,.92);color:#383740}.tn-tema svg{width:100%;height:100%;display:block}
 .tn-sol,[data-tema=oscuro] .tn-luna{display:none}[data-tema=oscuro] .tn-sol{display:block}
-.tn-cta{position:absolute;right:0;top:0;width:calc(var(--u)*274);height:calc(var(--u)*75);border-radius:calc(var(--u)*38);background:rgba(255,255,255,.14);border:0;display:flex;align-items:center;justify-content:center;font-size:calc(var(--u)*13.3);letter-spacing:.1em;white-space:nowrap;transition:background .3s,color .3s}
+.tn-cta{position:absolute;right:0;top:0;width:calc(var(--u)*274);height:calc(var(--u)*75);border-radius:calc(var(--u)*38);background:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,.06));border:1.5px solid rgba(255,255,255,.45);box-shadow:inset 0 2px 3px rgba(255,255,255,.35),inset 0 -4px 8px rgba(0,0,0,.1);display:flex;align-items:center;justify-content:center;font-size:calc(var(--u)*13.3);letter-spacing:.1em;white-space:nowrap;transition:background .3s,color .3s}
 .tn-cab .tn-cta:hover{background:rgba(255,255,255,.92);color:var(--ink)}
 .tn-menu{display:none}
 .tn-intro{padding-top:calc(var(--u)*150)}
@@ -185,7 +185,7 @@ section{scroll-margin-top:calc(var(--u)*170)}
  .tn-nav,.tn-cta{display:none}
  .tn-tema{left:auto;right:54px;top:8px;width:40px;height:40px;padding:10px}
  .tn-cab.tn-abierta{height:auto;padding:56px 0 16px;background:rgba(95,88,82,.88)}
- [data-tema=oscuro] .tn-cab.tn-abierta{background:rgba(30,30,33,.94)}
+ [data-tema=oscuro] .tn-cab.tn-abierta{background:rgba(28,33,39,.95)}
  .tn-abierta .tn-nav{display:flex;flex-direction:column}.tn-abierta .tn-nav a{position:static;padding:13px 24px;font-size:13px}.tn-abierta .tn-nav a::after{display:none}
  .tn-abierta .tn-cta{display:flex;position:static;width:auto;height:44px;margin:8px 16px 0;font-size:13px}
  .tn-intro{padding-top:96px}
@@ -195,23 +195,23 @@ section{scroll-margin-top:calc(var(--u)*170)}
 
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.card{transition:none}}
 /* Modo oscuro: grises y naranjo */
-[data-tema=oscuro]{--ink:#ececee;--mute:#9a9aa0;--bg:#141416;--blue:#ff6d29;--glass:rgba(38,38,42,.55);--glass2:rgba(38,38,42,.72);--edge:rgba(255,255,255,.10);--shadow:0 10px 40px rgba(0,0,0,.45),0 1px 2px rgba(0,0,0,.3);color-scheme:dark}
-[data-tema=oscuro] body::before{background:radial-gradient(40vmax 30vmax at 10% 12%,rgba(255,109,41,.20),transparent 70%),radial-gradient(40vmax 30vmax at 92% 38%,rgba(69,48,39,.6),transparent 70%),radial-gradient(40vmax 30vmax at 50% 96%,rgba(255,109,41,.10),transparent 70%)}
-[data-tema=oscuro] .tn-cab{background:linear-gradient(180deg,rgba(52,52,56,.58),rgba(32,32,35,.66))}
-[data-tema=oscuro] .tn-cab.tn-bajo{background:linear-gradient(180deg,rgba(44,44,48,.74),rgba(24,24,27,.8))}
+[data-tema=oscuro]{--ink:#eef1f4;--mute:#9aa4ae;--bg:#0e1013;--blue:#b9c6d2;--glass:rgba(40,47,54,.55);--glass2:rgba(40,47,54,.72);--edge:rgba(255,255,255,.16);--shadow:0 10px 40px rgba(0,0,0,.5),0 1px 2px rgba(0,0,0,.3);color-scheme:dark}
+[data-tema=oscuro] body::before{background:radial-gradient(40vmax 30vmax at 10% 12%,rgba(110,126,142,.34),transparent 70%),radial-gradient(40vmax 30vmax at 92% 38%,rgba(70,84,98,.45),transparent 70%),radial-gradient(40vmax 30vmax at 50% 96%,rgba(120,136,152,.2),transparent 70%)}
+[data-tema=oscuro] .tn-cab{background:linear-gradient(180deg,rgba(84,96,108,.52),rgba(48,56,64,.62))}
+[data-tema=oscuro] .tn-cab.tn-bajo{background:linear-gradient(180deg,rgba(70,80,92,.7),rgba(36,42,50,.78))}
 [data-tema=oscuro] .tn-cab .tn-cta:hover{color:#383740}
-[data-tema=oscuro] .viewer{background:#222226}
-[data-tema=oscuro] .tkv{background:linear-gradient(180deg,#1e1e21,#26201c)}
-[data-tema=oscuro] .btn.primary{background:#ff6d29;color:#141416}[data-tema=oscuro] .btn.primary:hover{background:#ff8a52}
+[data-tema=oscuro] .viewer{background:#1a1f24}
+[data-tema=oscuro] .tkv{background:linear-gradient(180deg,#1a1f24,#14181c)}
+[data-tema=oscuro] .btn.primary{background:#e6ebf0;color:#0e1013}[data-tema=oscuro] .btn.primary:hover{background:#fff}
 [data-tema=oscuro] .seg button[aria-pressed=true],[data-tema=oscuro] .stp[aria-pressed=true],[data-tema=oscuro] .chip[aria-pressed=true],[data-tema=oscuro] .row[aria-pressed=true]{background:rgba(255,255,255,.13);box-shadow:none}
-[data-tema=oscuro] .stp[aria-pressed=true] b,[data-tema=oscuro] .scard figcaption b{background:#ff6d29;color:#141416}
+[data-tema=oscuro] .stp[aria-pressed=true] b,[data-tema=oscuro] .scard figcaption b{background:#c9d3dc;color:#0e1013}
 [data-tema=oscuro] .stp b,[data-tema=oscuro] .row .bar{background:rgba(255,255,255,.1)}
 [data-tema=oscuro] nav a:hover,[data-tema=oscuro] .btn:hover,[data-tema=oscuro] .stp:hover,[data-tema=oscuro] .row:hover{background:rgba(255,255,255,.08)}
 [data-tema=oscuro] .cap p{color:#c8c8cc}
 [data-tema=oscuro] .spd{background:rgba(255,255,255,.1)}
 [data-tema=oscuro] .scard{background:rgba(38,38,42,.6)}
 [data-tema=oscuro] #scale{background:rgba(20,20,22,.6)}
-[data-tema=oscuro] #scrub,[data-tema=oscuro] .mbar input{accent-color:#ff6d29}
+[data-tema=oscuro] #scrub,[data-tema=oscuro] .mbar input{accent-color:#c9d3dc}
 </style>
 </head>
 <body>

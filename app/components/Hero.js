@@ -15,7 +15,7 @@ export default function Hero() {
         <p>Diseñamos, modelamos y coordinamos tu proyecto desde Antofagasta.</p>
         <div className="hero-panel-botones">
           <a className="boton" href="#contacto">Cotizar proyecto</a>
-          <a className="boton boton-vidrio" href="/portafolio">Ver portafolio</a>
+          <a className="boton" href="/portafolio">Ver portafolio</a>
         </div>
       </div>
     </section>
