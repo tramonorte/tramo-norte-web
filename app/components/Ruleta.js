@@ -4,11 +4,11 @@ import Link from 'next/link'
 
 const PROYECTOS = [
   { img: 'fan-4', lineas: ['Conjunto de', 'Ecoviviendas y', 'Urbanismo'], href: '/portafolio/ceu' },
-  { img: 'exterior', lineas: ['Cocina', 'Pública', 'Calama'] },
-  { img: 'fan-3', lineas: ['Conservatorio', 'de Música', 'y Arte'] },
-  { img: 'fan-6', lineas: ['Conjunto', 'Habitacional', 'EMPART 5'] },
-  { img: 'fan-5', lineas: ['Observatorio', 'Fisiográfico', 'Lomas Rocosas'] },
-  { img: 'fan-1', lineas: ['Ecoviviendas', 'y huertos', 'Calama'], href: '/portafolio/ceu' },
+  { img: 'proyectos/cocina-publica/03', lineas: ['Cocina', 'Pública', 'Calama'], href: '/portafolio/cocina-publica' },
+  { img: 'fan-3', lineas: ['Conservatorio', 'de Música', 'y Arte'], href: '/portafolio/conservatorio' },
+  { img: 'fan-6', lineas: ['Conjunto', 'Habitacional', 'EMPART 5'], href: '/portafolio/empart-5' },
+  { img: 'fan-5', lineas: ['Observatorio', 'Fisiográfico', 'Lomas Rocosas'], href: '/portafolio/observatorio' },
+  { img: 'proyectos/ctac/01', lineas: ['Centro de', 'Talleres de', 'Agricultores'], href: '/portafolio/ctac' },
 ]
 const CASILLAS = 12 // las seis imágenes se repiten para completar la rueda
 const PASO = 360 / CASILLAS
