@@ -20,7 +20,7 @@ export default function Ruleta() {
   useEffect(() => {
     if (pausa) return
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const t = setInterval(() => setPaso((p) => p + 1), 3800)
+    const t = setInterval(() => setPaso((p) => p + 1), 5200)
     return () => clearInterval(t)
   }, [pausa])
 
@@ -46,12 +46,14 @@ export default function Ruleta() {
       <div className="ruleta-rueda" style={{ transform: `rotate(${-paso * PASO}deg)` }}>
         {Array.from({ length: CASILLAS }, (_, i) => {
           const p = PROYECTOS[i % PROYECTOS.length]
+          let d = Math.abs(i - activa)
+          if (d > CASILLAS / 2) d = CASILLAS - d
           return (
             <button
               key={i}
               type="button"
               className={'ruleta-casilla' + (i === activa ? ' ruleta-activa' : '')}
-              style={{ transform: `rotate(${i * PASO}deg) translateX(var(--radio))` }}
+              style={{ transform: `rotate(${i * PASO}deg) translateX(var(--radio))`, '--lejos': Math.min(d, 4) }}
               onClick={() => irA(i)}
               aria-label={p.lineas.join(' ')}
               tabIndex={i === activa ? 0 : -1}

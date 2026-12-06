@@ -1,6 +1,5 @@
 import './globals.css'
 import Animar from './components/Animar'
-import NubePuntos from './components/NubePuntos'
 
 export const metadata = {
   title: 'Tramo Norte — Arquitectura y soluciones BIM',
@@ -17,7 +16,6 @@ export default function RootLayout({ children }) {
         <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet" />
       </head>
       <body>
-        <NubePuntos />
         {children}
         <Animar />
       </body>
