@@ -321,12 +321,11 @@ html { scroll-padding-top: 110u; }
 .ruleta-casilla img { width: 100%; height: 100%; object-fit: cover; max-width: none; transition: scale 2.4s cubic-bezier(0.45, 0.05, 0.25, 1); scale: 1; }
 .ruleta-activa { box-shadow: 0 18u 50u rgba(0, 0, 0, 0.28); }
 .ruleta-activa img { scale: 1.05; }
-.ruleta-info { position: absolute; left: 836u; top: 462u; z-index: 3; padding: 24u 30u; border-radius: 30u; animation: entrar 0.9s ease 0.5s both; }
-.ruleta-nombre { font-size: 34.6u; letter-spacing: 0.06em; line-height: 1.2; color: var(--tinta); white-space: nowrap; }
+.ruleta-info { position: absolute; left: 836u; top: 470u; z-index: 3; animation: entrar 0.9s ease 0.5s both; }
+.ruleta-nombre { font-size: 26u; letter-spacing: 0.06em; line-height: 1.2; color: var(--tinta); white-space: nowrap; }
 .ruleta-nombre span { display: block; }
-.ruleta-ver { display: inline-block; margin-top: 18u; font-size: 13.3u; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gris); border-bottom: 1px solid currentColor; padding-bottom: 3u; }
-.ruleta-ver:hover { color: var(--acento); }
-.ruleta-flechas { position: absolute; left: 860u; top: 700u; z-index: 3; display: flex; gap: 10u; }
+.ruleta-ver { margin-top: 22u; }
+.ruleta-flechas { position: absolute; left: 836u; top: 690u; z-index: 3; display: flex; gap: 10u; }
 .ruleta-flechas button {
   width: 44u; height: 44u; padding: 10u; border-radius: 50%; cursor: pointer; color: var(--gris);
   background: linear-gradient(180deg, var(--boton-a), var(--boton-b)); border: 0;
@@ -570,9 +569,9 @@ html { scroll-padding-top: 110u; }
   .ruleta-rueda { left: -250u; top: 780u; }
   .ruleta-aro { left: -730u; top: 300u; }
   .ruleta-casilla { left: -310u; top: -185u; width: 620u; height: 370u; }
-  .ruleta-info { left: 40u; top: 1150u; padding: 16px 20px; border-radius: 22px; }
-  .ruleta-nombre { font-size: 44u; }
-  .ruleta-ver { font-size: 30u; margin-top: 26u; }
+  .ruleta-info { left: 40u; top: 1150u; }
+  .ruleta-nombre { font-size: 36u; text-shadow: 0 0 14px var(--fondo, #fff), 0 0 4px var(--fondo, #fff); }
+  .ruleta-ver { margin-top: 26u; }
   .ruleta-flechas { left: auto; right: 50u; top: 1280u; gap: 20u; }
   .ruleta-flechas button { width: 110u; height: 110u; padding: 26u; }
 
