@@ -28,7 +28,7 @@ export default function Academia() {
     <main className="academia">
       <section className="aca-hero">
         <Header />
-        <div className="aca-texto">
+        <div className="aca-texto vidrio">
           <p className="aca-eyebrow">ACADEMIA TRAMO NORTE</p>
           <h1>Estamos<br />construyendo<span className="aca-cursor" aria-hidden="true" /></h1>
           <p className="aca-bajada">Muy pronto abriremos nuestros cursos de Revit y BIM, pensados para estudiantes, profesionales y equipos de empresa.</p>
@@ -49,7 +49,7 @@ export default function Academia() {
         <h2 className="aca-pildora anim">CURSOS REVIT TRAMO NORTE</h2>
         <div className="aca-fila">
           {CURSOS.map((c, i) => (
-            <article key={c.img} className="anim aca-curso" style={{ '--d': `${i * 0.15}s` }}>
+            <article key={c.img} className="anim aca-curso vidrio" style={{ '--d': `${i * 0.15}s` }}>
               <div className="aca-tarjeta">
                 <img src={`/img/academia-bim-${c.img}.webp`} alt={`Capacitación BIM: ${c.nombre}`} loading="lazy" />
                 <span className="aca-sello">Próximamente</span>

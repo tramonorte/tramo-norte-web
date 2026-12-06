@@ -62,7 +62,7 @@ export default function Ruleta() {
         })}
       </div>
       <div
-        className="ruleta-info"
+        className="ruleta-info vidrio"
         key={activa}
         onMouseEnter={() => setPausa(true)}
         onMouseLeave={() => setPausa(false)}

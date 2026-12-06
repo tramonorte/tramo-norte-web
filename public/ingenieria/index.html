@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<script>(function(){var r=document.documentElement,t;try{t=localStorage.getItem('tema')}catch(e){}if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'oscuro':'claro';r.dataset.tema=t})()</script>
 <base href="/ingenieria/">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Ingeniería — Tramo Norte</title>
@@ -156,7 +157,10 @@ footer.x{display:none}
 .tn-nav a{position:absolute;top:calc(var(--u)*30);font-size:calc(var(--u)*10.7);letter-spacing:.06em;white-space:nowrap}
 .tn-nav a::after{content:'';position:absolute;left:0;right:0;bottom:calc(var(--u)*-6);height:1px;background:#fff;transform:scaleX(0);transform-origin:left;transition:transform .3s}
 .tn-nav a:hover::after,.tn-nav a[aria-current]::after{transform:scaleX(1)}
-.tn-nav a:nth-child(1){left:calc(var(--u)*470)}.tn-nav a:nth-child(2){left:calc(var(--u)*586)}.tn-nav a:nth-child(3){left:calc(var(--u)*734)}.tn-nav a:nth-child(4){left:calc(var(--u)*850)}.tn-nav a:nth-child(5){left:calc(var(--u)*968)}
+.tn-nav a:nth-child(1){left:calc(var(--u)*420)}.tn-nav a:nth-child(2){left:calc(var(--u)*536)}.tn-nav a:nth-child(3){left:calc(var(--u)*684)}.tn-nav a:nth-child(4){left:calc(var(--u)*800)}.tn-nav a:nth-child(5){left:calc(var(--u)*918)}
+.tn-tema{position:absolute;left:calc(var(--u)*1012);top:calc(var(--u)*17);width:calc(var(--u)*41);height:calc(var(--u)*41);padding:calc(var(--u)*10);border:0;border-radius:50%;cursor:pointer;background:rgba(255,255,255,.14);color:#fff;transition:background .3s,color .3s}
+.tn-tema:hover{background:rgba(255,255,255,.92);color:#383740}.tn-tema svg{width:100%;height:100%;display:block}
+.tn-sol,[data-tema=oscuro] .tn-luna{display:none}[data-tema=oscuro] .tn-sol{display:block}
 .tn-cta{position:absolute;right:0;top:0;width:calc(var(--u)*274);height:calc(var(--u)*75);border-radius:calc(var(--u)*38);background:rgba(255,255,255,.14);border:0;display:flex;align-items:center;justify-content:center;font-size:calc(var(--u)*13.3);letter-spacing:.1em;white-space:nowrap;transition:background .3s,color .3s}
 .tn-cab .tn-cta:hover{background:rgba(255,255,255,.92);color:var(--ink)}
 .tn-menu{display:none}
@@ -165,8 +169,8 @@ footer.x{display:none}
 .tn-intro p{font-size:18px}
 header.top{top:calc(var(--u)*100);margin-top:28px}
 .tn-pie{padding:64px max(3vw,14px) 24px}
-.tn-pie-caja{max-width:1400px;margin:0 auto;border-radius:47px;background:rgba(115,115,115,.64);color:#fff;padding:34px 48px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-items:center;font-size:15px}
-.tn-pie a{color:#fff}.tn-pie p{margin:.3em 0}.tn-pie-h{font-size:18px}
+.tn-pie-caja{max-width:1400px;margin:0 auto;border-radius:47px;background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--edge);box-shadow:var(--shadow);color:var(--ink);padding:34px 48px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-items:center;font-size:15px}
+.tn-pie a{color:var(--ink)}.tn-pie p{margin:.3em 0}.tn-pie-h{font-size:18px}
 .tn-pie-m{display:grid;justify-items:end;text-align:right}.tn-pie-m .tn-marca{font-size:16px;gap:12px}.tn-pie-m svg{width:44px}
 .tn-pie .tn-marca{text-decoration:none}
 section{scroll-margin-top:calc(var(--u)*170)}
@@ -179,7 +183,9 @@ section{scroll-margin-top:calc(var(--u)*170)}
  .tn-menu{display:flex;flex-direction:column;justify-content:center;gap:5px;position:absolute;right:8px;top:8px;width:40px;height:40px;padding:0 10px;background:none;border:0;cursor:pointer}
  .tn-menu span{display:block;height:2px;background:#fff;border-radius:2px}
  .tn-nav,.tn-cta{display:none}
- .tn-cab.tn-abierta{height:auto;padding:56px 0 16px;background:rgba(95,95,95,.82)}
+ .tn-tema{left:auto;right:54px;top:8px;width:40px;height:40px;padding:10px}
+ .tn-cab.tn-abierta{height:auto;padding:56px 0 16px;background:rgba(95,88,82,.88)}
+ [data-tema=oscuro] .tn-cab.tn-abierta{background:rgba(30,30,33,.94)}
  .tn-abierta .tn-nav{display:flex;flex-direction:column}.tn-abierta .tn-nav a{position:static;padding:13px 24px;font-size:13px}.tn-abierta .tn-nav a::after{display:none}
  .tn-abierta .tn-cta{display:flex;position:static;width:auto;height:44px;margin:8px 16px 0;font-size:13px}
  .tn-intro{padding-top:96px}
@@ -188,6 +194,24 @@ section{scroll-margin-top:calc(var(--u)*170)}
 }
 
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.card{transition:none}}
+/* Modo oscuro: grises y naranjo */
+[data-tema=oscuro]{--ink:#ececee;--mute:#9a9aa0;--bg:#141416;--blue:#ff6d29;--glass:rgba(38,38,42,.55);--glass2:rgba(38,38,42,.72);--edge:rgba(255,255,255,.10);--shadow:0 10px 40px rgba(0,0,0,.45),0 1px 2px rgba(0,0,0,.3);color-scheme:dark}
+[data-tema=oscuro] body::before{background:radial-gradient(40vmax 30vmax at 10% 12%,rgba(255,109,41,.20),transparent 70%),radial-gradient(40vmax 30vmax at 92% 38%,rgba(69,48,39,.6),transparent 70%),radial-gradient(40vmax 30vmax at 50% 96%,rgba(255,109,41,.10),transparent 70%)}
+[data-tema=oscuro] .tn-cab{background:linear-gradient(180deg,rgba(52,52,56,.58),rgba(32,32,35,.66))}
+[data-tema=oscuro] .tn-cab.tn-bajo{background:linear-gradient(180deg,rgba(44,44,48,.74),rgba(24,24,27,.8))}
+[data-tema=oscuro] .tn-cab .tn-cta:hover{color:#383740}
+[data-tema=oscuro] .viewer{background:#222226}
+[data-tema=oscuro] .tkv{background:linear-gradient(180deg,#1e1e21,#26201c)}
+[data-tema=oscuro] .btn.primary{background:#ff6d29;color:#141416}[data-tema=oscuro] .btn.primary:hover{background:#ff8a52}
+[data-tema=oscuro] .seg button[aria-pressed=true],[data-tema=oscuro] .stp[aria-pressed=true],[data-tema=oscuro] .chip[aria-pressed=true],[data-tema=oscuro] .row[aria-pressed=true]{background:rgba(255,255,255,.13);box-shadow:none}
+[data-tema=oscuro] .stp[aria-pressed=true] b,[data-tema=oscuro] .scard figcaption b{background:#ff6d29;color:#141416}
+[data-tema=oscuro] .stp b,[data-tema=oscuro] .row .bar{background:rgba(255,255,255,.1)}
+[data-tema=oscuro] nav a:hover,[data-tema=oscuro] .btn:hover,[data-tema=oscuro] .stp:hover,[data-tema=oscuro] .row:hover{background:rgba(255,255,255,.08)}
+[data-tema=oscuro] .cap p{color:#c8c8cc}
+[data-tema=oscuro] .spd{background:rgba(255,255,255,.1)}
+[data-tema=oscuro] .scard{background:rgba(38,38,42,.6)}
+[data-tema=oscuro] #scale{background:rgba(20,20,22,.6)}
+[data-tema=oscuro] #scrub,[data-tema=oscuro] .mbar input{accent-color:#ff6d29}
 </style>
 </head>
 <body>
@@ -196,6 +220,7 @@ section{scroll-margin-top:calc(var(--u)*170)}
   <nav class="tn-nav" aria-label="Sitio">
     <a href="/portafolio">PORTAFOLIO</a><a href="/#quienes-somos">QUIENES SOMOS</a><a href="/#servicios">SERVICIOS</a><a href="/ingenieria" aria-current="page">INGENIERIA</a><a href="/academia">ACADEMIA</a>
   </nav>
+  <button type="button" class="tn-tema" id="tnTema" aria-label="Cambiar entre modo claro y oscuro" title="Modo claro / oscuro"><svg class="tn-sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><svg class="tn-luna" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
   <a href="/#contacto" class="tn-cta">PRESUPUESTO GRATIS</a>
   <button type="button" class="tn-menu" id="tnMenu" aria-label="Abrir menú" aria-expanded="false"><span></span><span></span><span></span></button>
 </header>
@@ -289,7 +314,8 @@ section{scroll-margin-top:calc(var(--u)*170)}
   <div class="tn-pie-c tn-pie-m"><a href="/" class="tn-marca"><svg viewBox="0 0 112 104" aria-hidden="true"><path fill="#f2f2f2" d="M0 0H112V104H107V55A49 49 0 0 0 58 6V104H0Z"/></svg><span>Tramo Norte</span></a><p>Escaneo láser, modelación BIM y animación técnica</p></div>
 </div></footer>
 <script>
-{const c=document.getElementById('tnCab'),b=document.getElementById('tnMenu');
+{document.getElementById('tnTema').onclick=()=>{const r=document.documentElement;r.dataset.tema=r.dataset.tema==='oscuro'?'claro':'oscuro';try{localStorage.setItem('tema',r.dataset.tema)}catch(e){}};
+const c=document.getElementById('tnCab'),b=document.getElementById('tnMenu');
 const f=()=>c.classList.toggle('tn-bajo',scrollY>24);f();addEventListener('scroll',f,{passive:true});
 b.onclick=()=>{const o=c.classList.toggle('tn-abierta');b.setAttribute('aria-expanded',o);b.setAttribute('aria-label',o?'Cerrar menú':'Abrir menú')};
 c.querySelectorAll('nav a').forEach(a=>a.addEventListener('click',()=>c.classList.remove('tn-abierta')));}
