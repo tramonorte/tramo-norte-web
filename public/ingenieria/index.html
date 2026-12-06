@@ -146,8 +146,8 @@ footer.x{display:none}
 /* Cabecera y pie de Tramo Norte */
 :root{--u:calc(min(100vw,1920px)/1366)}
 .tn-cab{position:fixed;z-index:50;top:calc(var(--u)*16);height:calc(var(--u)*75);left:calc(50vw - min(50vw,960px) + var(--u)*8);right:calc(50vw - min(50vw,960px) + var(--u)*8);border-radius:calc(var(--u)*38);color:#fff;font-family:var(--f);
- background:linear-gradient(180deg,rgba(128,128,128,.52),rgba(92,92,92,.58));-webkit-backdrop-filter:blur(22px) saturate(170%);backdrop-filter:blur(22px) saturate(170%);border:1px solid rgba(255,255,255,.28);
- box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 8px 30px rgba(0,0,0,.12);transition:background .4s,top .4s}
+ background:linear-gradient(180deg,rgba(128,128,128,.52),rgba(92,92,92,.58));-webkit-backdrop-filter:blur(22px) saturate(170%);backdrop-filter:blur(22px) saturate(170%);border:0;
+ box-shadow:0 8px 30px rgba(0,0,0,.12);transition:background .4s,top .4s}
 .tn-cab.tn-bajo{top:calc(var(--u)*10);background:linear-gradient(180deg,rgba(112,112,112,.66),rgba(82,82,82,.72))}
 .tn-cab a{color:#fff;text-decoration:none}
 .tn-marca{display:flex;align-items:center;gap:calc(var(--u)*14);font-size:calc(var(--u)*16.6);letter-spacing:.06em;white-space:nowrap}
@@ -157,7 +157,7 @@ footer.x{display:none}
 .tn-nav a::after{content:'';position:absolute;left:0;right:0;bottom:calc(var(--u)*-6);height:1px;background:#fff;transform:scaleX(0);transform-origin:left;transition:transform .3s}
 .tn-nav a:hover::after,.tn-nav a[aria-current]::after{transform:scaleX(1)}
 .tn-nav a:nth-child(1){left:calc(var(--u)*470)}.tn-nav a:nth-child(2){left:calc(var(--u)*586)}.tn-nav a:nth-child(3){left:calc(var(--u)*734)}.tn-nav a:nth-child(4){left:calc(var(--u)*850)}.tn-nav a:nth-child(5){left:calc(var(--u)*968)}
-.tn-cta{position:absolute;right:-1px;top:-1px;width:calc(var(--u)*274);height:calc(var(--u)*75);border-radius:calc(var(--u)*38);background:rgba(255,255,255,.1);border:calc(var(--u)*1.5) solid rgba(255,255,255,.8);display:flex;align-items:center;justify-content:center;font-size:calc(var(--u)*13.3);letter-spacing:.1em;white-space:nowrap;transition:background .3s,color .3s}
+.tn-cta{position:absolute;right:0;top:0;width:calc(var(--u)*274);height:calc(var(--u)*75);border-radius:calc(var(--u)*38);background:rgba(255,255,255,.14);border:0;display:flex;align-items:center;justify-content:center;font-size:calc(var(--u)*13.3);letter-spacing:.1em;white-space:nowrap;transition:background .3s,color .3s}
 .tn-cab .tn-cta:hover{background:rgba(255,255,255,.92);color:var(--ink)}
 .tn-menu{display:none}
 .tn-intro{padding-top:calc(var(--u)*150)}

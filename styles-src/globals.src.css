@@ -19,7 +19,7 @@ body {
 img { display: block; max-width: 100%; }
 a { color: inherit; text-decoration: none; }
 b { font-weight: 700; }
-main { position: relative; max-width: 1920px; margin: 0 auto; overflow: hidden; }
+main { position: relative; max-width: 1920px; margin: 0 auto; overflow: hidden; overflow: clip; }
 .degradado { background: linear-gradient(90deg, #a6a6a6 0%, #ffffff 100%); }
 
 .boton {
@@ -38,14 +38,14 @@ main { position: relative; max-width: 1920px; margin: 0 auto; overflow: hidden; 
   border-radius: 38u; color: #fff;
   background: linear-gradient(180deg, rgba(128, 128, 128, 0.52), rgba(92, 92, 92, 0.58));
   backdrop-filter: blur(22px) saturate(170%); -webkit-backdrop-filter: blur(22px) saturate(170%);
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -1px 0 rgba(0, 0, 0, 0.06), 0 8u 30u rgba(0, 0, 0, 0.12);
+  border: 0;
+  box-shadow: 0 8u 30u rgba(0, 0, 0, 0.12);
   transition: background 0.4s, box-shadow 0.4s, top 0.4s;
 }
 .cab-bajo {
   top: 10u;
   background: linear-gradient(180deg, rgba(112, 112, 112, 0.66), rgba(82, 82, 82, 0.72));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 10u 34u rgba(0, 0, 0, 0.2);
+  box-shadow: 0 10u 34u rgba(0, 0, 0, 0.2);
 }
 .cab-marca { position: absolute; left: 24u; top: 0; height: 100%; display: flex; align-items: center; gap: 14u; font-size: 16.6u; letter-spacing: 0.06em; }
 .cab-logo { width: 46u; height: auto; }
@@ -58,8 +58,8 @@ main { position: relative; max-width: 1920px; margin: 0 auto; overflow: hidden; 
 .cab-nav a:nth-child(4) { left: 850u; }
 .cab-nav a:nth-child(5) { left: 968u; }
 .cab-cta {
-  position: absolute; right: -1px; top: -1px; width: 274u; height: 75u; border-radius: 38u;
-  background: rgba(255, 255, 255, 0.1); border: 1.5u solid rgba(255, 255, 255, 0.8);
+  position: absolute; right: 0; top: 0; width: 274u; height: 75u; border-radius: 38u;
+  background: rgba(255, 255, 255, 0.14); border: 0;
   display: flex; align-items: center; justify-content: center;
   font-size: 13.3u; letter-spacing: 0.1em; white-space: nowrap; transition: background 0.3s, color 0.3s;
 }
@@ -71,24 +71,58 @@ main { position: relative; max-width: 1920px; margin: 0 auto; overflow: hidden; 
 .js .anim.visto { opacity: 1; translate: 0 0; }
 @keyframes entrar { from { opacity: 0; translate: 0 26px; } to { opacity: 1; translate: 0 0; } }
 @keyframes acercar { from { scale: 1.12; } to { scale: 1; } }
-.hero > img, .aca-hero > img, .ceu-hero img { animation: acercar 2.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-.hero h1, .ceu-hero h1, .aca-titulo, .ruleta h1 { animation: entrar 1.1s ease 0.35s both; }
-.hero, .aca-hero { overflow: hidden; }
-.muestras figure { overflow: hidden; }
-.muestras img { transition: scale 0.8s cubic-bezier(0.2, 0.7, 0.2, 1); }
-.muestras figure:hover img { scale: 1.05; }
+.hero-render, .ceu-hero img { animation: acercar 2.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.hero h1, .ceu-hero h1, .aca-texto, .ruleta h1 { animation: entrar 1.1s ease 0.35s both; }
+.muestras .revela-marco img { transition: scale 0.8s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.muestras figure:hover .revela-marco img { scale: 1.04; }
 .js .servicios article { transition: opacity 0.9s ease var(--d, 0s), translate 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) var(--d, 0s), box-shadow 0.35s, transform 0.35s; }
 .servicios article:hover { transform: translateY(-8u); box-shadow: 0 14u 34u rgba(0, 0, 0, 0.16); }
 @media (prefers-reduced-motion: reduce) {
   .js .anim { opacity: 1; translate: none; transition: none; }
-  .hero > img, .aca-hero > img, .ceu-hero img, .hero h1, .ceu-hero h1, .aca-titulo, .ruleta h1 { animation: none; }
+  .hero-render, .ceu-hero img, .hero h1, .ceu-hero h1, .aca-texto, .ruleta h1 { animation: none; }
+  .cinta-pista, .cons-pieza, .cons-pluma, .cons-carro, .aca-cursor, .aca-obra-barra i, .aca-curso-avance i { animation: none !important; }
+  .cons-pieza { stroke-dashoffset: 0; opacity: 1; }
   .ruleta-rueda { transition: none !important; }
 }
 
 /* ---------- Inicio ---------- */
-.hero { position: relative; height: 650u; background: var(--tinta); }
-.hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.hero h1 { position: absolute; left: 604u; top: 128u; font-size: 39.5u; font-weight: 400; letter-spacing: 0.03em; line-height: 1.2; color: #fff; white-space: nowrap; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.25); }
+.hero { --p: 0; --l: 0; position: relative; height: calc(max(650u, 100svh) + 85vh); background: #fff; }
+.hero-fijo { position: sticky; top: 0; height: max(650u, 100svh); overflow: hidden; background: var(--tinta); }
+.hero-fijo > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hero-render { filter: saturate(calc(1 - var(--p) * 0.7)) brightness(calc(1 + var(--p) * 0.15)); }
+.hero-tecnica {
+  background: #fff;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(var(--p) * 130% - 30%), transparent calc(var(--p) * 130%));
+  mask-image: linear-gradient(90deg, #000 calc(var(--p) * 130% - 30%), transparent calc(var(--p) * 130%));
+}
+.hero-linea {
+  position: absolute; top: 0; bottom: 0; width: 2px; left: calc(var(--p) * 130% - 15%); opacity: var(--l); pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(80, 170, 255, 0.95) 20%, rgba(80, 170, 255, 0.95) 80%, transparent);
+  box-shadow: 0 0 18px 6px rgba(80, 170, 255, 0.35), 0 0 60px 18px rgba(80, 170, 255, 0.15);
+}
+.hero h1 {
+  position: absolute; left: 604u; top: 128u; font-size: 39.5u; font-weight: 400; letter-spacing: 0.03em; line-height: 1.2; white-space: nowrap;
+  color: rgb(calc(255 - 199 * var(--p)), calc(255 - 200 * var(--p)), calc(255 - 191 * var(--p)));
+  text-shadow: 0 1px 12px rgba(0, 0, 0, calc(0.25 - 0.25 * var(--p)));
+}
+.hero-etiqueta { position: absolute; left: 32u; bottom: 26u; height: 30u; font-size: 12u; letter-spacing: 0.12em; text-transform: uppercase; }
+.hero-etiqueta span {
+  position: absolute; left: 0; bottom: 0; white-space: nowrap; padding: 8u 14u; border-radius: 20u;
+  background: rgba(255, 255, 255, 0.55); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); color: var(--tinta);
+}
+.hero-etiqueta span:first-child { opacity: calc(1 - var(--p) * 2); }
+.hero-etiqueta span:last-child { opacity: calc(var(--p) * 2 - 1); }
+
+/* Tarjetas que revelan el dibujo técnico bajo el cursor */
+@property --r { syntax: '<length>'; inherits: true; initial-value: 0px; }
+.revela-marco { --x: 50%; --y: 50%; --r: 0px; position: relative; width: 407u; height: 512u; overflow: hidden; transition: --r 0.6s cubic-bezier(0.2, 0.7, 0.2, 1); touch-action: pan-y; }
+.revela-on { --r: 260u; }
+.revela-marco img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.revela-tecnica { background: #fff; }
+.revela-render {
+  -webkit-mask-image: radial-gradient(circle at var(--x) var(--y), transparent 0, transparent calc(var(--r) * 0.3), rgba(0, 0, 0, 0.55) calc(var(--r) * 0.7), #000 var(--r));
+  mask-image: radial-gradient(circle at var(--x) var(--y), transparent 0, transparent calc(var(--r) * 0.3), rgba(0, 0, 0, 0.55) calc(var(--r) * 0.7), #000 var(--r));
+}
 
 .somos { position: relative; min-height: 272u; padding: 79u 44u 40u 37u; display: flex; gap: 81u; }
 .somos h2 { width: 616u; flex: none; font-size: 32.2u; font-weight: 400; letter-spacing: 0.05em; line-height: 1.2; color: #000; }
@@ -99,7 +133,6 @@ main { position: relative; max-width: 1920px; margin: 0 auto; overflow: hidden; 
 .muestras { position: relative; height: 741u; padding: 65u 0 0 53u; }
 .muestras-fila { display: flex; gap: 28u; }
 .muestras figure { width: 407u; }
-.muestras img { width: 407u; height: 512u; object-fit: cover; }
 .muestras figcaption { margin-top: 19u; font-size: 13.3u; letter-spacing: 0.05em; }
 .muestras-mas { position: absolute; left: 1157u; top: 667u; min-width: 117u; }
 
@@ -216,16 +249,83 @@ main { position: relative; max-width: 1920px; margin: 0 auto; overflow: hidden; 
 }
 
 /* ---------- Academia ---------- */
-.aca-hero { position: relative; height: 768u; background: #fff; }
-.aca-hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.academia { background: #fff; }
+.aca-hero { position: relative; min-height: 768u; display: grid; grid-template-columns: 560u 1fr; align-items: center; gap: 30u; padding: 120u 60u 40u 80u;
+  background: radial-gradient(60% 70% at 75% 55%, #f4efe9 0%, #fff 70%); overflow: hidden; }
+.aca-hero::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0.55;
+  background-image: linear-gradient(rgba(56, 55, 64, 0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(56, 55, 64, 0.06) 1px, transparent 1px);
+  background-size: 34u 34u; -webkit-mask-image: radial-gradient(70% 70% at 60% 50%, #000, transparent); mask-image: radial-gradient(70% 70% at 60% 50%, #000, transparent); }
+.aca-texto { position: relative; z-index: 2; }
+.aca-eyebrow { font-size: 13u; letter-spacing: 0.16em; color: #8f98a1; margin-bottom: 18u; }
+.aca-hero h1 { font-size: 66u; font-weight: 700; letter-spacing: -0.02em; line-height: 1.02; color: var(--tinta); }
+.aca-cursor { display: inline-block; width: 0.42em; height: 0.09em; margin-left: 0.12em; background: #41230c; vertical-align: baseline; animation: parpadeo 1s steps(1) infinite; }
+@keyframes parpadeo { 50% { opacity: 0; } }
+.aca-bajada { margin-top: 24u; max-width: 440u; font-size: 19u; font-weight: 300; line-height: 1.5; color: #55545c; }
+.aca-obra { margin-top: 34u; max-width: 420u; display: grid; gap: 10u; }
+.aca-obra span { font-size: 12u; letter-spacing: 0.12em; text-transform: uppercase; color: #8f98a1; }
+.aca-obra-barra { height: 12u; border-radius: 8u; background: #ece8e3; overflow: hidden; }
+.aca-obra-barra i { display: block; height: 100%; width: 60%; border-radius: 8u;
+  background: repeating-linear-gradient(-45deg, #41230c 0 10u, #6b4426 10u 20u); background-size: 28.28u 28.28u;
+  animation: rayas 1s linear infinite, llenar 2.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes rayas { to { background-position: 28.28u 0; } }
+@keyframes llenar { from { width: 0; } }
+
+/* Edificio que se dibuja */
+.cons { position: relative; z-index: 1; width: 100%; max-width: 620u; justify-self: center; overflow: visible; }
+.cons path, .cons rect { fill: none; stroke: var(--tinta); stroke-linecap: round; stroke-linejoin: round; }
+.cons-pieza { stroke-dasharray: 1; stroke-dashoffset: 1; animation: dibujar 12s cubic-bezier(0.5, 0, 0.2, 1) var(--t) infinite both; }
+.cons-grilla { stroke: #b4b4b4 !important; stroke-width: 1; stroke-dasharray: 0.01 0.012; }
+.cons-eje { stroke: #8f98a1 !important; stroke-width: 0.8; }
+.cons-linea { stroke-width: 1.4; }
+.cons-linea.fina { stroke-width: 0.8; stroke: #8f98a1 !important; }
+.cons-columna { stroke-width: 3; }
+.cons-losa { stroke-width: 1.8; fill: rgba(56, 55, 64, 0.04) !important; }
+.cons-vidrio { stroke: #6fa8c8 !important; stroke-width: 1; fill: rgba(140, 200, 230, 0.28) !important; }
+@keyframes dibujar {
+  0% { stroke-dashoffset: 1; opacity: 0; }
+  2% { opacity: 1; }
+  14% { stroke-dashoffset: 0; }
+  80% { stroke-dashoffset: 0; opacity: 1; }
+  92%, 100% { stroke-dashoffset: 0; opacity: 0; }
+}
+.cons-mastil { stroke: #41230c !important; stroke-width: 2.4; }
+.cons-mastil.fina { stroke-width: 0.8; }
+.cons-contrapeso { fill: #41230c !important; stroke: none !important; }
+.cons-cable { stroke: #41230c !important; stroke-width: 0.9; }
+.cons-carga { fill: #c9a27e !important; stroke: #41230c !important; stroke-width: 1; }
+.cons-pluma { animation: girar 9s ease-in-out infinite alternate; }
+@keyframes girar { 0% { transform: scaleX(1); } 45% { transform: scaleX(0.55); } 100% { transform: scaleX(0.9) skewY(-4deg); } }
+.cons-carro { animation: carro 6s ease-in-out infinite alternate; }
+@keyframes carro { 0% { transform: translate(0, 0); } 50% { transform: translate(60px, -30px); } 100% { transform: translate(-30px, 10px); } }
+
+/* Cintas de obra que cruzan toda la página */
+.cintas { position: relative; height: 150u; margin: -20u 0 -40u; z-index: 3; pointer-events: none; }
+.cinta { position: absolute; left: -5%; right: -5%; top: 50%; height: 46u; overflow: hidden; display: flex; align-items: center;
+  box-shadow: 0 8u 24u rgba(0, 0, 0, 0.18); }
+.cinta-a { transform: translateY(-50%) rotate(-2.6deg); background: repeating-linear-gradient(-45deg, #41230c 0 22u, #5b3618 22u 44u); color: #fff; }
+.cinta-b { transform: translateY(-50%) rotate(2deg); background: #f4f4f4; color: #41230c; box-shadow: 0 6u 18u rgba(0, 0, 0, 0.1); }
+.cinta-pista { display: flex; white-space: nowrap; animation: cinta 40s linear infinite; }
+.cinta-b .cinta-pista { animation-direction: reverse; animation-duration: 52s; }
+.cinta span { font-size: 16u; font-weight: 600; letter-spacing: 0.22em; padding-right: 0.4em; }
+@keyframes cinta { to { transform: translateX(-50%); } }
+
+/* Cursos */
 .aca-pildora { display: flex; align-items: center; justify-content: center; background: rgba(65, 35, 12, 0.93); color: #fff; border-radius: 40u; font-weight: 400; letter-spacing: 0.08em; white-space: nowrap; }
-.aca-titulo { position: absolute; left: 462u; top: 384u; width: 443u; height: 74u; font-size: 31.1u; }
-.aca-cursos { position: relative; background: #f4f4f4; padding: 23u 52u 70u; display: flex; flex-direction: column; align-items: center; }
-.aca-cursos h1 { width: 443u; height: 62u; font-size: 22u; }
-.aca-fila { display: flex; gap: 63u; margin: 53u 0 50u; }
-.aca-fila article { width: 378u; }
-.aca-tarjeta { height: 401u; background: #b4b4b4; border-radius: 46u; box-shadow: 0 6u 18u rgba(0, 0, 0, 0.2); }
-.aca-fila p { margin-top: 36u; font-size: 17.6u; font-weight: 300; letter-spacing: 0.03em; line-height: 1.3; text-align: justify; }
+.aca-cursos { position: relative; background: #f4f4f4; padding: 90u 52u 80u; display: flex; flex-direction: column; align-items: center; }
+.aca-cursos h2 { width: 443u; height: 62u; font-size: 22u; }
+.aca-fila { display: flex; gap: 52u; margin: 53u 0 50u; }
+.aca-curso { width: 378u; }
+.aca-tarjeta { position: relative; aspect-ratio: 3 / 4; border-radius: 34u; overflow: hidden; background: #fff; box-shadow: 0 10u 30u rgba(0, 0, 0, 0.14); transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.5s; }
+.aca-tarjeta img { width: 100%; height: 100%; object-fit: cover; transition: scale 0.8s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.aca-curso:hover .aca-tarjeta { transform: translateY(-8u); box-shadow: 0 18u 40u rgba(0, 0, 0, 0.18); }
+.aca-curso:hover .aca-tarjeta img { scale: 1.04; }
+.aca-sello { position: absolute; right: 16u; bottom: 16u; padding: 8u 14u; border-radius: 20u; font-size: 12u; letter-spacing: 0.1em; text-transform: uppercase;
+  background: rgba(65, 35, 12, 0.88); color: #fff; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.aca-curso h3 { margin-top: 24u; font-size: 22u; font-weight: 600; letter-spacing: 0.01em; color: var(--tinta); }
+.aca-curso p { margin-top: 10u; font-size: 16.5u; font-weight: 300; letter-spacing: 0.02em; line-height: 1.45; color: #55545c; }
+.aca-curso-avance { margin-top: 18u; display: grid; gap: 8u; }
+.aca-curso-avance i { display: block; height: 6u; border-radius: 4u; background: linear-gradient(90deg, #41230c var(--a), #e2ddd7 var(--a)); }
+.aca-curso-avance span { font-size: 11.5u; letter-spacing: 0.12em; text-transform: uppercase; color: #8f98a1; }
 
 /* ---------- Móvil ---------- */
 @media (max-width: 860px) {
@@ -243,8 +343,11 @@ main { position: relative; max-width: 1920px; margin: 0 auto; overflow: hidden; 
   .cab-abierta .cab-nav a { position: static; padding: 13px 24px; font-size: 13px; }
   .cab-abierta .cab-cta { display: flex; position: static; width: auto; height: 44px; margin: 8px 16px 0; font-size: 13px; }
 
-  .hero { height: 78vw; min-height: 300px; }
-  .hero h1 { left: 20px; right: 20px; top: auto; bottom: 22px; font-size: 22px; white-space: normal; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.6); }
+  .hero { height: calc(82svh + 60vh); }
+  .hero-fijo { height: 82svh; }
+  .hero h1 { left: 20px; right: 20px; top: auto; bottom: 56px; font-size: 22px; white-space: normal; text-shadow: 0 1px 10px rgba(0, 0, 0, calc(0.6 - 0.6 * var(--p))); }
+  .hero-etiqueta { left: 20px; bottom: 16px; height: 26px; font-size: 10px; }
+  .hero-etiqueta span { padding: 6px 11px; border-radius: 14px; }
 
   .somos { flex-direction: column; gap: 20px; padding: 40px 20px; }
   .somos h2 { width: auto; font-size: 24px; }
@@ -254,8 +357,9 @@ main { position: relative; max-width: 1920px; margin: 0 auto; overflow: hidden; 
 
   .muestras { height: auto; padding: 10px 20px 40px; }
   .muestras-fila { flex-direction: column; gap: 26px; }
-  .muestras figure, .muestras img { width: 100%; }
-  .muestras img { height: auto; aspect-ratio: 407 / 512; }
+  .muestras figure, .revela-marco { width: 100%; }
+  .revela-marco { height: auto; aspect-ratio: 407 / 512; }
+  .revela-on { --r: 200px; }
   .muestras figcaption { margin-top: 10px; font-size: 14px; }
   .muestras-mas { position: static; margin-top: 26px; float: right; }
 
@@ -316,12 +420,25 @@ main { position: relative; max-width: 1920px; margin: 0 auto; overflow: hidden; 
   .ceu-suelta { max-height: 420px; }
   .ceu-txt { padding: 20px 20px; border-radius: 22px; font-size: 15px; line-height: 1.45; text-align: left; }
 
-  .aca-hero { height: 90vw; }
-  .aca-titulo { left: 50%; top: 55%; transform: translateX(-50%); width: auto; height: 52px; padding: 0 30px; font-size: 20px; }
-  .aca-cursos { padding: 30px 20px 44px; }
-  .aca-cursos h1 { width: auto; height: 48px; padding: 0 22px; font-size: 14px; }
-  .aca-fila { flex-direction: column; gap: 30px; margin: 30px 0; width: 100%; }
-  .aca-fila article { width: 100%; }
-  .aca-tarjeta { height: 240px; border-radius: 30px; }
-  .aca-fila p { margin-top: 16px; font-size: 16px; text-align: left; }
+  .aca-hero { grid-template-columns: 1fr; padding: 96px 20px 10px; min-height: 0; gap: 10px; }
+  .aca-hero h1 { font-size: 44px; }
+  .aca-eyebrow { font-size: 11px; margin-bottom: 12px; }
+  .aca-bajada { font-size: 16px; margin-top: 16px; }
+  .aca-obra { margin-top: 22px; gap: 8px; }
+  .aca-obra-barra { height: 10px; }
+  .aca-obra span { font-size: 11px; }
+  .cons { max-width: 440px; }
+  .cintas { height: 110px; margin: 0 0 -30px; }
+  .cinta { height: 36px; }
+  .cinta span { font-size: 12px; }
+  .aca-cursos { padding: 60px 20px 44px; }
+  .aca-cursos h2 { width: auto; height: 48px; padding: 0 22px; font-size: 14px; }
+  .aca-fila { flex-direction: column; gap: 40px; margin: 30px 0; width: 100%; }
+  .aca-curso { width: 100%; }
+  .aca-tarjeta { border-radius: 26px; }
+  .aca-sello { font-size: 11px; padding: 7px 12px; right: 12px; bottom: 12px; }
+  .aca-curso h3 { margin-top: 18px; font-size: 20px; }
+  .aca-curso p { font-size: 15.5px; }
+  .aca-curso-avance i { height: 5px; }
+  .aca-curso-avance span { font-size: 10.5px; }
 }

@@ -1,8 +1,9 @@
 'use client'
 import { useState } from 'react'
 import Link from 'next/link'
-import Header from './components/Header'
 import Footer from './components/Footer'
+import HeroTecnico from './components/HeroTecnico'
+import Revela from './components/Revela'
 
 const WHATSAPP = '56921995196'
 // Google Apps Script de Tramo Norte que guarda cada contacto en la hoja de cálculo
@@ -69,11 +70,7 @@ export default function Home() {
 
   return (
     <main className="inicio">
-      <section className="hero">
-        <img src="/img/hero.webp" alt="Proyecto de Tramo Norte" />
-        <Header />
-        <h1>Cada <b>Tramo</b> te acerca a tu <b>Norte.</b></h1>
-      </section>
+      <HeroTecnico />
 
       <section className="somos" id="quienes-somos">
         <h2 className="anim">Somos un estudio de <b>Arquitectura y soluciones BIM</b> con sede en Antofagasta, Chile.</h2>
@@ -85,9 +82,9 @@ export default function Home() {
 
       <section className="muestras">
         <div className="muestras-fila">
-          <figure className="anim"><img src="/img/exterior.webp" alt="Vista exterior" loading="lazy" /><figcaption>exterior</figcaption></figure>
-          <figure className="anim" style={{ '--d': '0.15s' }}><img src="/img/semi-interior.webp" alt="Vista semi interior" loading="lazy" /><figcaption>semi interior</figcaption></figure>
-          <figure className="anim" style={{ '--d': '0.3s' }}><img src="/img/interior.webp" alt="Vista interior" loading="lazy" /><figcaption>interior</figcaption></figure>
+          <Revela render="/img/exterior.webp" tecnica="/img/exterior-tecnico.webp" alt="Vista exterior" texto="exterior" />
+          <Revela render="/img/semi-interior.webp" tecnica="/img/semi-interior-tecnico.webp" alt="Vista semi interior" texto="semi interior" retraso="0.15s" />
+          <Revela render="/img/interior.webp" tecnica="/img/interior-tecnico.webp" alt="Vista interior" texto="interior" retraso="0.3s" />
         </div>
         <Link className="boton muestras-mas" href="/portafolio">Ver Más</Link>
       </section>
