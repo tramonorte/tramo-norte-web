@@ -85,8 +85,9 @@ export const PROYECTOS = [
       'Modelamos en Blender una perforadora y una cama Safe Load con sus componentes reales: mástil, barras de perforación, plataforma, barandas y elementos de sujeción. Cada pieza se trabajó a escala para que la animación mostrara con precisión las posiciones, distancias y movimientos involucrados.',
       'La animación detalla el protocolo de seguridad completo, desde la primera alerta hasta el aislamiento del área, e identifica las piezas que intervienen en cada etapa. El resultado es un video fotorrealista con subtítulos que permite revisar el procedimiento sin exponer a nadie al riesgo.',
     ],
+    antesVideo: [['03', 1972, 1186, 'p']], // vista de Blender, se muestra antes del video
     imagenes: [
-      ['02', 1376, 752], ['03', 1972, 1186, 'p'],
+      ['02', 1376, 752],
     ],
   },
 ]
