@@ -7,6 +7,7 @@ const LINKS = [
   ['PORTAFOLIO', '/portafolio'],
   ['QUIENES SOMOS', '/#quienes-somos'],
   ['SERVICIOS', '/#servicios'],
+  ['INGENIERIA', '/ingenieria'],
   ['ACADEMIA', '/academia'],
 ]
 

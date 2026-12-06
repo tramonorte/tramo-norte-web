@@ -52,10 +52,11 @@ main { position: relative; max-width: 1920px; margin: 0 auto; overflow: hidden; 
 .cab-nav a { position: absolute; top: 30u; font-size: 10.7u; letter-spacing: 0.06em; white-space: nowrap; opacity: 0.95; transition: opacity 0.2s; }
 .cab-nav a::after { content: ''; position: absolute; left: 0; right: 0; bottom: -6u; height: 1px; background: #fff; transform: scaleX(0); transform-origin: left; transition: transform 0.3s; }
 .cab-nav a:hover::after { transform: scaleX(1); }
-.cab-nav a:nth-child(1) { left: 571u; }
-.cab-nav a:nth-child(2) { left: 692u; }
-.cab-nav a:nth-child(3) { left: 845u; }
-.cab-nav a:nth-child(4) { left: 957u; }
+.cab-nav a:nth-child(1) { left: 470u; }
+.cab-nav a:nth-child(2) { left: 586u; }
+.cab-nav a:nth-child(3) { left: 734u; }
+.cab-nav a:nth-child(4) { left: 850u; }
+.cab-nav a:nth-child(5) { left: 968u; }
 .cab-cta {
   position: absolute; right: -1px; top: -1px; width: 274u; height: 75u; border-radius: 38u;
   background: rgba(255, 255, 255, 0.1); border: 1.5u solid rgba(255, 255, 255, 0.8);

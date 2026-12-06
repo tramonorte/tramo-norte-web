@@ -52,10 +52,11 @@ main { position: relative; max-width: 1920px; margin: 0 auto; overflow: hidden; 
 .cab-nav a { position: absolute; top: calc(var(--u) * 30); font-size: calc(var(--u) * 10.7); letter-spacing: 0.06em; white-space: nowrap; opacity: 0.95; transition: opacity 0.2s; }
 .cab-nav a::after { content: ''; position: absolute; left: 0; right: 0; bottom: calc(var(--u) * -6); height: 1px; background: #fff; transform: scaleX(0); transform-origin: left; transition: transform 0.3s; }
 .cab-nav a:hover::after { transform: scaleX(1); }
-.cab-nav a:nth-child(1) { left: calc(var(--u) * 571); }
-.cab-nav a:nth-child(2) { left: calc(var(--u) * 692); }
-.cab-nav a:nth-child(3) { left: calc(var(--u) * 845); }
-.cab-nav a:nth-child(4) { left: calc(var(--u) * 957); }
+.cab-nav a:nth-child(1) { left: calc(var(--u) * 470); }
+.cab-nav a:nth-child(2) { left: calc(var(--u) * 586); }
+.cab-nav a:nth-child(3) { left: calc(var(--u) * 734); }
+.cab-nav a:nth-child(4) { left: calc(var(--u) * 850); }
+.cab-nav a:nth-child(5) { left: calc(var(--u) * 968); }
 .cab-cta {
   position: absolute; right: -1px; top: -1px; width: calc(var(--u) * 274); height: calc(var(--u) * 75); border-radius: calc(var(--u) * 38);
   background: rgba(255, 255, 255, 0.1); border: calc(var(--u) * 1.5) solid rgba(255, 255, 255, 0.8);
