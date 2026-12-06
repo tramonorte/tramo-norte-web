@@ -37,6 +37,11 @@ export default function Proyecto({ params }) {
           {p.texto.map((t, j) => <p key={j}>{t}</p>)}
         </div>
       </section>
+      {p.antesVideo && (
+        <section className="proy-galeria-zona">
+          <Galeria base={base} nombre={p.nombre} imagenes={p.antesVideo} />
+        </section>
+      )}
       {p.video && (
         <section className="proy-video anim">
           <video src={`${base}/${p.video}.mp4`} poster={`${base}/${p.video}.webp`} controls playsInline preload="none" />
