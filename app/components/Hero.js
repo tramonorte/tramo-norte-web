@@ -10,7 +10,7 @@ export default function Hero() {
       </div>
       <Header />
       <h1>Cada <b>Tramo</b> te acerca a tu <b>Norte.</b></h1>
-      <div className="hero-panel vidrio">
+      <div className="hero-panel">
         <p className="hero-panel-eyebrow">ARQUITECTURA · BIM · VISUALIZACIÓN</p>
         <p>Diseñamos, modelamos y coordinamos tu proyecto desde Antofagasta.</p>
         <div className="hero-panel-botones">
