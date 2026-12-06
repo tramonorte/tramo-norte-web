@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import Logo from './Logo'
+import Tema from './Tema'
 
 const LINKS = [
   ['PORTAFOLIO', '/portafolio'],
@@ -32,6 +33,7 @@ export default function Header() {
           <Link key={t} href={h} onClick={cerrar}>{t}</Link>
         ))}
       </nav>
+      <Tema />
       <Link href="/#contacto" className="cab-cta" onClick={cerrar}>PRESUPUESTO GRATIS</Link>
       <button
         type="button"

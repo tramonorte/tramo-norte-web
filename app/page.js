@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import Footer from './components/Footer'
-import HeroTecnico from './components/HeroTecnico'
+import Hero from './components/Hero'
 import Revela from './components/Revela'
 
 const WHATSAPP = '56921995196'
@@ -70,11 +70,11 @@ export default function Home() {
 
   return (
     <main className="inicio">
-      <HeroTecnico />
+      <Hero />
 
       <section className="somos" id="quienes-somos">
         <h2 className="anim">Somos un estudio de <b>Arquitectura y soluciones BIM</b> con sede en Antofagasta, Chile.</h2>
-        <div className="anim" style={{ '--d': '0.15s' }}>
+        <div className="anim somos-caja vidrio" style={{ '--d': '0.15s' }}>
           <p>En Tramo Norte entendemos que cada proyecto es un camino. Nuestro trabajo es ayudarte a recorrerlo con claridad, confianza y dirección.</p>
           <a className="boton" href="#contacto">Hablenos</a>
         </div>
@@ -93,7 +93,7 @@ export default function Home() {
         <h2 className="anim">Servicios</h2>
         <div className="servicios-fila">
           {SERVICIOS.map((s, i) => (
-            <article key={s.n} className="anim" style={{ '--d': `${i * 0.15}s` }}>
+            <article key={s.n} className="anim vidrio" style={{ '--d': `${i * 0.15}s` }}>
               <span className="servicios-n">{s.n}</span>
               <h3>{s.nombre}</h3>
               <ul>{s.items.map((i) => <li key={i}>{i}</li>)}</ul>
@@ -104,7 +104,7 @@ export default function Home() {
 
       <section className="contacto" id="contacto">
         <p className="contacto-etiqueta">PRESUPUESTO GRATIS</p>
-        <div className="contacto-texto anim">
+        <div className="contacto-texto anim vidrio">
           <h2>Cotiza con nosotros<br />rellenando el formulario</h2>
           <p>
             Cada proyecto comienza con una conversación.<br />
@@ -113,7 +113,7 @@ export default function Home() {
             Completa el formulario y da el primer paso hacia tu norte.
           </p>
         </div>
-        <form className="formulario anim" style={{ '--d': '0.15s' }} onSubmit={enviar}>
+        <form className="formulario anim vidrio" style={{ '--d': '0.15s' }} onSubmit={enviar}>
           <label className="campo"><b>Nombre:</b><input required value={form.nombre} onChange={campo('nombre')} placeholder="Tu nombre" autoComplete="name" /></label>
           <label className="campo"><b>correo:</b><input type="email" value={form.correo} onChange={campo('correo')} placeholder="tucorreo@ejemplo.cl" autoComplete="email" /></label>
           <label className="campo"><b>teléfono:</b><input type="tel" value={form.telefono} onChange={campo('telefono')} placeholder="+56 9 1234 5678" autoComplete="tel" /></label>
