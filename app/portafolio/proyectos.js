@@ -77,6 +77,7 @@ export const PROYECTOS = [
     slug: 'simulacion-minera',
     nombre: 'Simulación de Seguridad en Perforación',
     sigla: 'ANIMACIÓN INDUSTRIAL 3D',
+    video: 'video', // video.mp4 + video.webp (portada del video)
     lugar: 'Gran minería, norte de Chile',
     portada: '01',
     texto: [

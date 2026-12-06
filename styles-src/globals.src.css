@@ -443,8 +443,10 @@ html { scroll-padding-top: 110u; }
 .proy-intro h2 { margin-top: 14u; font-size: 36u; font-weight: 700; letter-spacing: -0.02em; line-height: 1.12; color: var(--tinta); }
 .proy-lugar { margin-top: 14u; font-size: 16u; color: var(--gris); letter-spacing: 0.04em; }
 .proy-texto { padding: 34u 40u; border-radius: 34u; display: grid; gap: 16u; font-size: 17u; font-weight: 300; line-height: 1.6; color: var(--gris); }
-.proy-galeria { display: grid; grid-template-columns: 1fr 1fr; gap: 22u; padding: 10u 42u 40u; grid-auto-flow: dense; align-items: start; }
-.proy-foto { display: block; padding: 0; border: 0; border-radius: 28u; overflow: hidden; background: var(--fondo-2); cursor: zoom-in;
+.proy-video { padding: 10u 42u 22u; }
+.proy-video video { display: block; width: min(100%, calc(80vh * 1250 / 900)); margin-inline: auto; aspect-ratio: 1250 / 900; object-fit: cover; background: #0e0e11; border-radius: 28u; box-shadow: 0 18u 50u rgba(0, 0, 0, 0.18); }
+.proy-galeria { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22u; padding: 10u 42u 40u; grid-auto-flow: dense; align-items: start; }
+.proy-foto { display: block; width: 100%; min-width: 0; padding: 0; border: 0; border-radius: 28u; overflow: hidden; background: var(--fondo-2); cursor: zoom-in;
   box-shadow: var(--vidrio-sombra); transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.5s; }
 .proy-foto img { width: 100%; height: auto; display: block; transition: scale 1.2s cubic-bezier(0.2, 0.7, 0.2, 1); }
 .proy-foto:hover { transform: translateY(-3px); box-shadow: 0 30px 70px rgba(70, 55, 40, 0.12), 0 4px 14px rgba(70, 55, 40, 0.06); }
@@ -480,7 +482,9 @@ html { scroll-padding-top: 110u; }
   .proy-intro { grid-template-columns: 1fr; gap: 20px; padding: 34px 20px 20px; }
   .proy-intro h2 { font-size: 28px; }
   .proy-texto { padding: 22px 22px; border-radius: 24px; font-size: 15.5px; }
-  .proy-galeria { grid-template-columns: 1fr; gap: 14px; padding: 6px 10px 26px; }
+  .proy-video { padding: 6px 10px 14px; }
+  .proy-video video { border-radius: 18px; }
+  .proy-galeria { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 6px 10px 26px; }
   .proy-ancha { grid-column: auto; }
   .proy-foto { border-radius: 20px; }
   .proy-plano { padding: 10px; }
