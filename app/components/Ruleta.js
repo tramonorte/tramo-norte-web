@@ -65,7 +65,7 @@ export default function Ruleta() {
         })}
       </div>
       <div
-        className="ruleta-info vidrio"
+        className="ruleta-info"
         key={activa}
         onMouseEnter={() => setPausa(true)}
         onMouseLeave={() => setPausa(false)}
@@ -73,7 +73,7 @@ export default function Ruleta() {
         onBlur={() => setPausa(false)}
       >
         <p className="ruleta-nombre">{nombre}</p>
-        {proyecto.href && <Link className="ruleta-ver" href={proyecto.href}>Ver proyecto</Link>}
+        {proyecto.href && <Link className="boton ruleta-ver" href={proyecto.href}>Ver proyecto</Link>}
       </div>
       <div className="ruleta-flechas">
         <button type="button" onClick={() => setPaso(paso - 1)} aria-label="Proyecto anterior">

@@ -321,12 +321,11 @@ html { scroll-padding-top: calc(var(--u) * 110); }
 .ruleta-casilla img { width: 100%; height: 100%; object-fit: cover; max-width: none; transition: scale 2.4s cubic-bezier(0.45, 0.05, 0.25, 1); scale: 1; }
 .ruleta-activa { box-shadow: 0 calc(var(--u) * 18) calc(var(--u) * 50) rgba(0, 0, 0, 0.28); }
 .ruleta-activa img { scale: 1.05; }
-.ruleta-info { position: absolute; left: calc(var(--u) * 836); top: calc(var(--u) * 462); z-index: 3; padding: calc(var(--u) * 24) calc(var(--u) * 30); border-radius: calc(var(--u) * 30); animation: entrar 0.9s ease 0.5s both; }
-.ruleta-nombre { font-size: calc(var(--u) * 34.6); letter-spacing: 0.06em; line-height: 1.2; color: var(--tinta); white-space: nowrap; }
+.ruleta-info { position: absolute; left: calc(var(--u) * 836); top: calc(var(--u) * 470); z-index: 3; animation: entrar 0.9s ease 0.5s both; }
+.ruleta-nombre { font-size: calc(var(--u) * 26); letter-spacing: 0.06em; line-height: 1.2; color: var(--tinta); white-space: nowrap; }
 .ruleta-nombre span { display: block; }
-.ruleta-ver { display: inline-block; margin-top: calc(var(--u) * 18); font-size: calc(var(--u) * 13.3); letter-spacing: 0.1em; text-transform: uppercase; color: var(--gris); border-bottom: 1px solid currentColor; padding-bottom: calc(var(--u) * 3); }
-.ruleta-ver:hover { color: var(--acento); }
-.ruleta-flechas { position: absolute; left: calc(var(--u) * 860); top: calc(var(--u) * 700); z-index: 3; display: flex; gap: calc(var(--u) * 10); }
+.ruleta-ver { margin-top: calc(var(--u) * 22); }
+.ruleta-flechas { position: absolute; left: calc(var(--u) * 836); top: calc(var(--u) * 690); z-index: 3; display: flex; gap: calc(var(--u) * 10); }
 .ruleta-flechas button {
   width: calc(var(--u) * 44); height: calc(var(--u) * 44); padding: calc(var(--u) * 10); border-radius: 50%; cursor: pointer; color: var(--gris);
   background: linear-gradient(180deg, var(--boton-a), var(--boton-b)); border: 0;
@@ -570,9 +569,9 @@ html { scroll-padding-top: calc(var(--u) * 110); }
   .ruleta-rueda { left: calc(var(--u) * -250); top: calc(var(--u) * 780); }
   .ruleta-aro { left: calc(var(--u) * -730); top: calc(var(--u) * 300); }
   .ruleta-casilla { left: calc(var(--u) * -310); top: calc(var(--u) * -185); width: calc(var(--u) * 620); height: calc(var(--u) * 370); }
-  .ruleta-info { left: calc(var(--u) * 40); top: calc(var(--u) * 1150); padding: 16px 20px; border-radius: 22px; }
-  .ruleta-nombre { font-size: calc(var(--u) * 44); }
-  .ruleta-ver { font-size: calc(var(--u) * 30); margin-top: calc(var(--u) * 26); }
+  .ruleta-info { left: calc(var(--u) * 40); top: calc(var(--u) * 1150); }
+  .ruleta-nombre { font-size: calc(var(--u) * 36); text-shadow: 0 0 14px var(--fondo, #fff), 0 0 4px var(--fondo, #fff); }
+  .ruleta-ver { margin-top: calc(var(--u) * 26); }
   .ruleta-flechas { left: auto; right: calc(var(--u) * 50); top: calc(var(--u) * 1280); gap: calc(var(--u) * 20); }
   .ruleta-flechas button { width: calc(var(--u) * 110); height: calc(var(--u) * 110); padding: calc(var(--u) * 26); }
 
