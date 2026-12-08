@@ -12,6 +12,12 @@ const LINKS = [
   ['ACADEMIA', '/academia'],
 ]
 
+// Submenú que aparece al pasar el cursor sobre INGENIERIA (son páginas estáticas de public/ingenieria)
+const SUB = [
+  ['BIM-SIMU', '/ingenieria'],
+  ['PLUGIN TN4D', '/ingenieria/tn4d'],
+]
+
 export default function Header() {
   const [abierto, setAbierto] = useState(false)
   const [bajo, setBajo] = useState(false)
@@ -32,6 +38,13 @@ export default function Header() {
         {LINKS.map(([t, h]) => (
           <Link key={t} href={h} onClick={cerrar}>{t}</Link>
         ))}
+        <div className="cab-sub">
+          <div className="cab-sub-caja">
+            {SUB.map(([t, h]) => (
+              <a key={t} href={h} onClick={cerrar}>{t}</a>
+            ))}
+          </div>
+        </div>
       </nav>
       <Tema />
       <Link href="/#contacto" className="cab-cta" onClick={cerrar}>PRESUPUESTO GRATIS</Link>

@@ -141,14 +141,20 @@ html { scroll-padding-top: calc(var(--u) * 110); }
 }
 .cab-marca { position: absolute; left: calc(var(--u) * 24); top: 0; height: 100%; display: flex; align-items: center; gap: calc(var(--u) * 14); font-size: calc(var(--u) * 16.6); letter-spacing: 0.06em; }
 .cab-logo { width: calc(var(--u) * 46); height: auto; }
-.cab-nav a { position: absolute; top: calc(var(--u) * 30); font-size: calc(var(--u) * 10.7); letter-spacing: 0.06em; white-space: nowrap; opacity: 0.95; transition: opacity 0.2s; }
-.cab-nav a::after { content: ''; position: absolute; left: 0; right: 0; bottom: calc(var(--u) * -6); height: 1px; background: #fff; transform: scaleX(0); transform-origin: left; transition: transform 0.3s; }
-.cab-nav a:hover::after { transform: scaleX(1); }
-.cab-nav a:nth-child(1) { left: calc(var(--u) * 420); }
-.cab-nav a:nth-child(2) { left: calc(var(--u) * 536); }
-.cab-nav a:nth-child(3) { left: calc(var(--u) * 684); }
-.cab-nav a:nth-child(4) { left: calc(var(--u) * 800); }
-.cab-nav a:nth-child(5) { left: calc(var(--u) * 918); }
+.cab-nav > a { position: absolute; top: calc(var(--u) * 30); font-size: calc(var(--u) * 10.7); letter-spacing: 0.06em; white-space: nowrap; opacity: 0.95; transition: opacity 0.2s; }
+.cab-nav > a::after { content: ''; position: absolute; left: 0; right: 0; bottom: calc(var(--u) * -6); height: 1px; background: #fff; transform: scaleX(0); transform-origin: left; transition: transform 0.3s; }
+.cab-nav > a:hover::after { transform: scaleX(1); }
+.cab-nav > a:nth-child(1) { left: calc(var(--u) * 420); }
+.cab-nav > a:nth-child(2) { left: calc(var(--u) * 536); }
+.cab-nav > a:nth-child(3) { left: calc(var(--u) * 684); }
+.cab-nav > a:nth-child(4) { left: calc(var(--u) * 800); }
+.cab-nav > a:nth-child(5) { left: calc(var(--u) * 918); }
+/* Submenú de Ingeniería: BIM-SIMU y Plugin TN4D */
+.cab-sub { position: absolute; left: calc(var(--u) * 772); top: calc(var(--u) * 48); padding-top: calc(var(--u) * 16); opacity: 0; visibility: hidden; transform: translateY(calc(var(--u) * -6)); transition: opacity 0.25s, transform 0.25s, visibility 0s 0.25s; }
+.cab-nav > a:nth-child(4):hover ~ .cab-sub, .cab-sub:hover, .cab-sub:focus-within, .cab-nav > a:nth-child(4):focus-visible ~ .cab-sub { opacity: 1; visibility: visible; transform: none; transition: opacity 0.25s, transform 0.25s, visibility 0s; }
+.cab-sub-caja { display: flex; flex-direction: column; gap: calc(var(--u) * 2); padding: calc(var(--u) * 8); border-radius: calc(var(--u) * 20); background: var(--cab-abierta); box-shadow: 0 calc(var(--u) * 14) calc(var(--u) * 34) rgba(0, 0, 0, 0.22); }
+.cab-sub a { display: block; padding: calc(var(--u) * 11) calc(var(--u) * 18); border-radius: calc(var(--u) * 13); font-size: calc(var(--u) * 10.7); letter-spacing: 0.06em; white-space: nowrap; color: #fff; transition: background 0.2s; }
+.cab-sub a:hover, .cab-sub a[aria-current] { background: rgba(255, 255, 255, 0.16); }
 .cab-cta {
   position: absolute; right: 0; top: 0; width: calc(var(--u) * 274); height: calc(var(--u) * 75); border-radius: calc(var(--u) * 38);
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.06)); border: 0;
@@ -504,6 +510,10 @@ html { scroll-padding-top: calc(var(--u) * 110); }
   .cab-abierta .cab-nav { display: flex; flex-direction: column; }
   .cab-abierta .cab-nav a::after { display: none; }
   .cab-abierta .cab-nav a { position: static; padding: 13px 24px; font-size: 13px; }
+  .cab-abierta .cab-nav > a:nth-child(5) { order: 2; }
+  .cab-abierta .cab-sub { order: 1; position: static; padding: 0; opacity: 1; visibility: visible; transform: none; }
+  .cab-abierta .cab-sub-caja { padding: 0; background: none; box-shadow: none; border-radius: 0; }
+  .cab-abierta .cab-sub a { padding: 10px 24px 10px 44px; font-size: 12px; border-radius: 0; opacity: 0.85; }
   .cab-abierta .cab-cta { display: flex; position: static; width: auto; height: 44px; margin: 8px 16px 0; font-size: 13px; }
 
   .hero { height: 92svh; min-height: 560px; }

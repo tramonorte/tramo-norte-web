@@ -141,14 +141,20 @@ html { scroll-padding-top: 110u; }
 }
 .cab-marca { position: absolute; left: 24u; top: 0; height: 100%; display: flex; align-items: center; gap: 14u; font-size: 16.6u; letter-spacing: 0.06em; }
 .cab-logo { width: 46u; height: auto; }
-.cab-nav a { position: absolute; top: 30u; font-size: 10.7u; letter-spacing: 0.06em; white-space: nowrap; opacity: 0.95; transition: opacity 0.2s; }
-.cab-nav a::after { content: ''; position: absolute; left: 0; right: 0; bottom: -6u; height: 1px; background: #fff; transform: scaleX(0); transform-origin: left; transition: transform 0.3s; }
-.cab-nav a:hover::after { transform: scaleX(1); }
-.cab-nav a:nth-child(1) { left: 420u; }
-.cab-nav a:nth-child(2) { left: 536u; }
-.cab-nav a:nth-child(3) { left: 684u; }
-.cab-nav a:nth-child(4) { left: 800u; }
-.cab-nav a:nth-child(5) { left: 918u; }
+.cab-nav > a { position: absolute; top: 30u; font-size: 10.7u; letter-spacing: 0.06em; white-space: nowrap; opacity: 0.95; transition: opacity 0.2s; }
+.cab-nav > a::after { content: ''; position: absolute; left: 0; right: 0; bottom: -6u; height: 1px; background: #fff; transform: scaleX(0); transform-origin: left; transition: transform 0.3s; }
+.cab-nav > a:hover::after { transform: scaleX(1); }
+.cab-nav > a:nth-child(1) { left: 420u; }
+.cab-nav > a:nth-child(2) { left: 536u; }
+.cab-nav > a:nth-child(3) { left: 684u; }
+.cab-nav > a:nth-child(4) { left: 800u; }
+.cab-nav > a:nth-child(5) { left: 918u; }
+/* Submenú de Ingeniería: BIM-SIMU y Plugin TN4D */
+.cab-sub { position: absolute; left: 772u; top: 48u; padding-top: 16u; opacity: 0; visibility: hidden; transform: translateY(-6u); transition: opacity 0.25s, transform 0.25s, visibility 0s 0.25s; }
+.cab-nav > a:nth-child(4):hover ~ .cab-sub, .cab-sub:hover, .cab-sub:focus-within, .cab-nav > a:nth-child(4):focus-visible ~ .cab-sub { opacity: 1; visibility: visible; transform: none; transition: opacity 0.25s, transform 0.25s, visibility 0s; }
+.cab-sub-caja { display: flex; flex-direction: column; gap: 2u; padding: 8u; border-radius: 20u; background: var(--cab-abierta); box-shadow: 0 14u 34u rgba(0, 0, 0, 0.22); }
+.cab-sub a { display: block; padding: 11u 18u; border-radius: 13u; font-size: 10.7u; letter-spacing: 0.06em; white-space: nowrap; color: #fff; transition: background 0.2s; }
+.cab-sub a:hover, .cab-sub a[aria-current] { background: rgba(255, 255, 255, 0.16); }
 .cab-cta {
   position: absolute; right: 0; top: 0; width: 274u; height: 75u; border-radius: 38u;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.06)); border: 0;
@@ -504,6 +510,10 @@ html { scroll-padding-top: 110u; }
   .cab-abierta .cab-nav { display: flex; flex-direction: column; }
   .cab-abierta .cab-nav a::after { display: none; }
   .cab-abierta .cab-nav a { position: static; padding: 13px 24px; font-size: 13px; }
+  .cab-abierta .cab-nav > a:nth-child(5) { order: 2; }
+  .cab-abierta .cab-sub { order: 1; position: static; padding: 0; opacity: 1; visibility: visible; transform: none; }
+  .cab-abierta .cab-sub-caja { padding: 0; background: none; box-shadow: none; border-radius: 0; }
+  .cab-abierta .cab-sub a { padding: 10px 24px 10px 44px; font-size: 12px; border-radius: 0; opacity: 0.85; }
   .cab-abierta .cab-cta { display: flex; position: static; width: auto; height: 44px; margin: 8px 16px 0; font-size: 13px; }
 
   .hero { height: 92svh; min-height: 560px; }
