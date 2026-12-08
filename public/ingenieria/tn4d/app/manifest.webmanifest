@@ -1,0 +1,10 @@
+{
+  "name": "TN4D · Tramo Norte",
+  "short_name": "TN4D",
+  "start_url": "./#terreno",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#42210B",
+  "lang": "es",
+  "icons": [{ "src": "icono.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

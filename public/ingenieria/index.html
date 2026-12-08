@@ -154,10 +154,10 @@ footer.x{display:none}
 .tn-marca{display:flex;align-items:center;gap:calc(var(--u)*14);font-size:calc(var(--u)*16.6);letter-spacing:.06em;white-space:nowrap}
 .tn-cab .tn-marca{position:absolute;left:calc(var(--u)*24);top:0;height:100%}
 .tn-marca svg{width:calc(var(--u)*46);height:auto}
-.tn-nav a{position:absolute;top:calc(var(--u)*30);font-size:calc(var(--u)*10.7);letter-spacing:.06em;white-space:nowrap}
-.tn-nav a::after{content:'';position:absolute;left:0;right:0;bottom:calc(var(--u)*-6);height:1px;background:#fff;transform:scaleX(0);transform-origin:left;transition:transform .3s}
-.tn-nav a:hover::after,.tn-nav a[aria-current]::after{transform:scaleX(1)}
-.tn-nav a:nth-child(1){left:calc(var(--u)*420)}.tn-nav a:nth-child(2){left:calc(var(--u)*536)}.tn-nav a:nth-child(3){left:calc(var(--u)*684)}.tn-nav a:nth-child(4){left:calc(var(--u)*800)}.tn-nav a:nth-child(5){left:calc(var(--u)*918)}
+.tn-nav>a{position:absolute;top:calc(var(--u)*30);font-size:calc(var(--u)*10.7);letter-spacing:.06em;white-space:nowrap}
+.tn-nav>a::after{content:'';position:absolute;left:0;right:0;bottom:calc(var(--u)*-6);height:1px;background:#fff;transform:scaleX(0);transform-origin:left;transition:transform .3s}
+.tn-nav>a:hover::after,.tn-nav>a[aria-current]::after{transform:scaleX(1)}
+.tn-nav>a:nth-child(1){left:calc(var(--u)*420)}.tn-nav>a:nth-child(2){left:calc(var(--u)*536)}.tn-nav>a:nth-child(3){left:calc(var(--u)*684)}.tn-nav>a:nth-child(4){left:calc(var(--u)*800)}.tn-nav>a:nth-child(5){left:calc(var(--u)*918)}
 .tn-tema{position:absolute;left:calc(var(--u)*1012);top:calc(var(--u)*17);width:calc(var(--u)*41);height:calc(var(--u)*41);padding:calc(var(--u)*10);border-radius:50%;cursor:pointer;background:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,.06));border:0;box-shadow:inset 0 2px 3px rgba(255,255,255,.35),inset 0 -3px 6px rgba(0,0,0,.1);color:#fff;transition:background .3s,color .3s}
 .tn-tema:hover{background:rgba(255,255,255,.92);color:#383740}.tn-tema svg{width:100%;height:100%;display:block}
 .tn-sol,[data-tema=oscuro] .tn-luna{display:none!important}[data-tema=oscuro] .tn-sol{display:block!important}
@@ -186,7 +186,7 @@ section{scroll-margin-top:calc(var(--u)*170)}
  .tn-tema{left:auto;right:54px;top:8px;width:40px;height:40px;padding:10px}
  .tn-cab.tn-abierta{height:auto;padding:56px 0 16px;background:rgba(95,88,82,.88)}
  [data-tema=oscuro] .tn-cab.tn-abierta{background:rgba(28,33,39,.95)}
- .tn-abierta .tn-nav{display:flex;flex-direction:column}.tn-abierta .tn-nav a{position:static;padding:13px 24px;font-size:13px}.tn-abierta .tn-nav a::after{display:none}
+ .tn-abierta .tn-nav{display:flex;flex-direction:column}.tn-abierta .tn-nav a{position:static;padding:13px 24px;font-size:13px}.tn-abierta .tn-nav>a::after{display:none}
  .tn-abierta .tn-cta{display:flex;position:static;width:auto;height:44px;margin:8px 16px 0;font-size:13px}
  .tn-intro{padding-top:96px}
  header.top{top:76px}
@@ -230,6 +230,16 @@ section{scroll-margin-top:calc(var(--u)*170)}
 [data-tema=oscuro] .scard{background:rgba(38,38,42,.6)}
 [data-tema=oscuro] #scale{background:rgba(20,20,22,.6)}
 [data-tema=oscuro] #scrub,[data-tema=oscuro] .mbar input{accent-color:#c9d3dc}
+
+/* Submenú de Ingeniería: BIM-SIMU y Plugin TN4D (igual que Header.js) */
+.tn-sub{position:absolute;left:calc(var(--u)*772);top:calc(var(--u)*48);padding-top:calc(var(--u)*16);opacity:0;visibility:hidden;transform:translateY(calc(var(--u)*-6));transition:opacity .25s,transform .25s,visibility 0s .25s}
+.tn-nav>a:nth-child(4):hover~.tn-sub,.tn-sub:hover,.tn-sub:focus-within,.tn-nav>a:nth-child(4):focus-visible~.tn-sub{opacity:1;visibility:visible;transform:none;transition:opacity .25s,transform .25s,visibility 0s}
+.tn-sub-caja{display:flex;flex-direction:column;gap:calc(var(--u)*2);padding:calc(var(--u)*8);border-radius:calc(var(--u)*20);background:rgba(95,89,84,.9);box-shadow:0 calc(var(--u)*14) calc(var(--u)*34) rgba(0,0,0,.22)}
+[data-tema=oscuro] .tn-sub-caja{background:rgba(28,33,39,.95)}
+.tn-cab .tn-sub a{position:static;display:block;padding:calc(var(--u)*11) calc(var(--u)*18);border-radius:calc(var(--u)*13);font-size:calc(var(--u)*10.7);letter-spacing:.06em;white-space:nowrap;color:#fff;transition:background .2s}
+.tn-sub a::after{display:none}
+.tn-sub a:hover,.tn-sub a[aria-current]{background:rgba(255,255,255,.16)}
+@media(max-width:860px){.tn-abierta .tn-nav>a:nth-child(5){order:2}.tn-abierta .tn-sub{order:1;position:static;padding:0;opacity:1;visibility:visible;transform:none}.tn-abierta .tn-sub-caja{padding:0;background:none!important;box-shadow:none;border-radius:0}.tn-cab.tn-abierta .tn-sub a{padding:10px 24px 10px 44px;font-size:12px;border-radius:0;opacity:.85}}
 </style>
 </head>
 <body>
@@ -237,6 +247,7 @@ section{scroll-margin-top:calc(var(--u)*170)}
   <a href="/" class="tn-marca"><svg viewBox="0 0 112 104" aria-hidden="true"><path fill="#f2f2f2" d="M0 0H112V104H107V55A49 49 0 0 0 58 6V104H0Z"/></svg><span>Tramo Norte</span></a>
   <nav class="tn-nav" aria-label="Sitio">
     <a href="/portafolio">PORTAFOLIO</a><a href="/#quienes-somos">QUIENES SOMOS</a><a href="/#servicios">SERVICIOS</a><a href="/ingenieria" aria-current="page">INGENIERIA</a><a href="/academia">ACADEMIA</a>
+  <div class="tn-sub"><div class="tn-sub-caja"><a href="/ingenieria" aria-current="page">BIM-SIMU</a><a href="/ingenieria/tn4d">PLUGIN TN4D</a></div></div>
   </nav>
   <button type="button" class="tn-tema" id="tnTema" aria-label="Cambiar entre modo claro y oscuro" title="Modo claro / oscuro"><svg class="tn-sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><svg class="tn-luna" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
   <a href="/#contacto" class="tn-cta">PRESUPUESTO GRATIS</a>
