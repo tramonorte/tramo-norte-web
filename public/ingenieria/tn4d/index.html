@@ -246,7 +246,7 @@ section{scroll-margin-top:calc(var(--u)*170)}
 .tn4d-sec{background:rgba(0,0,0,.06)}[data-tema=oscuro] .tn4d-sec{background:rgba(255,255,255,.1)}
 @media(max-width:820px){.tn4d-marco{height:88vh}}
 
-/* Submenú de Ingeniería: BIM-SIMU y Plugin TN4D (igual que Header.js) */
+/* Submenú de Ingeniería: BIM-SIMU, Plugin TN4D y Cotizador BIM (igual que Header.js) */
 .tn-sub{position:absolute;left:calc(var(--u)*772);top:calc(var(--u)*48);padding-top:calc(var(--u)*16);opacity:0;visibility:hidden;transform:translateY(calc(var(--u)*-6));transition:opacity .25s,transform .25s,visibility 0s .25s}
 .tn-nav>a:nth-child(4):hover~.tn-sub,.tn-sub:hover,.tn-sub:focus-within,.tn-nav>a:nth-child(4):focus-visible~.tn-sub{opacity:1;visibility:visible;transform:none;transition:opacity .25s,transform .25s,visibility 0s}
 .tn-sub-caja{display:flex;flex-direction:column;gap:calc(var(--u)*2);padding:calc(var(--u)*8);border-radius:calc(var(--u)*20);background:rgba(95,89,84,.9);box-shadow:0 calc(var(--u)*14) calc(var(--u)*34) rgba(0,0,0,.22)}
@@ -262,7 +262,7 @@ section{scroll-margin-top:calc(var(--u)*170)}
   <a href="/" class="tn-marca"><svg viewBox="0 0 112 104" aria-hidden="true"><path fill="#f2f2f2" d="M0 0H112V104H107V55A49 49 0 0 0 58 6V104H0Z"/></svg><span>Tramo Norte</span></a>
   <nav class="tn-nav" aria-label="Sitio">
     <a href="/portafolio">PORTAFOLIO</a><a href="/#quienes-somos">QUIENES SOMOS</a><a href="/#servicios">SERVICIOS</a><a href="/ingenieria" aria-current="page">INGENIERIA</a><a href="/academia">ACADEMIA</a>
-  <div class="tn-sub"><div class="tn-sub-caja"><a href="/ingenieria">BIM-SIMU</a><a href="/ingenieria/tn4d" aria-current="page">PLUGIN TN4D</a></div></div>
+  <div class="tn-sub"><div class="tn-sub-caja"><a href="/ingenieria">BIM-SIMU</a><a href="/ingenieria/tn4d" aria-current="page">PLUGIN TN4D</a><a href="/ingenieria/cotizador">COTIZADOR BIM</a></div></div>
   </nav>
   <button type="button" class="tn-tema" id="tnTema" aria-label="Cambiar entre modo claro y oscuro" title="Modo claro / oscuro"><svg class="tn-sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><svg class="tn-luna" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
   <a href="/#contacto" class="tn-cta">PRESUPUESTO GRATIS</a>

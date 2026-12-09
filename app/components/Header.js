@@ -12,10 +12,11 @@ const LINKS = [
   ['ACADEMIA', '/academia'],
 ]
 
-// Submenú que aparece al pasar el cursor sobre INGENIERIA (son páginas estáticas de public/ingenieria)
+// Submenú que aparece al pasar el cursor sobre INGENIERIA (BIM-SIMU y TN4D son páginas estáticas de public/ingenieria; el cotizador es app/ingenieria/cotizador)
 const SUB = [
   ['BIM-SIMU', '/ingenieria'],
   ['PLUGIN TN4D', '/ingenieria/tn4d'],
+  ['COTIZADOR BIM', '/ingenieria/cotizador'],
 ]
 
 export default function Header() {
