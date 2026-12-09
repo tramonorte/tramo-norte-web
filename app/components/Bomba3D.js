@@ -144,7 +144,7 @@ export default function Bomba3D({ lod, disc, trab }) {
         </div>
       )}
       <ul className="cot-leyenda">
-        {[['arq', 'ARQ'], ['est', 'EST'], ['pip', 'PIP'], ['ele', 'ELE'], ['hva', 'HVAC']].map(([id, t]) => (
+        {[['arq', 'ARQ'], ['est', 'EST'], ['mec', 'MEC'], ['pip', 'PIP'], ['ele', 'ELE'], ['hva', 'HVAC']].map(([id, t]) => (
           <li key={id} className={disc.includes(id) ? 'si' : ''}><i className={'c-' + id} />{t}</li>
         ))}
       </ul>

@@ -7,6 +7,7 @@ import Bomba3D from './Bomba3D'
 const DISCIPLINAS = [
   { id: 'arq', nombre: 'Arquitectura', corto: 'ARQ', m2: 1800 },
   { id: 'est', nombre: 'Estructura', corto: 'EST', m2: 1500 },
+  { id: 'mec', nombre: 'Mecánica', corto: 'MEC', m2: 1600 },
   { id: 'pip', nombre: 'Piping', corto: 'PIP', m2: 2400 },
   { id: 'ele', nombre: 'Eléctrico', corto: 'ELE', m2: 1200 },
   { id: 'hva', nombre: 'HVAC', corto: 'HVAC', m2: 1400 },
@@ -96,7 +97,7 @@ export default function Cotizador() {
   const [obra, setObra] = useState('res')
   const [m2, setM2] = useState('850')
   const [editM2, setEditM2] = useState(false)
-  const [disc, setDisc] = useState(['arq', 'est'])
+  const [disc, setDisc] = useState(['arq', 'est', 'mec'])
   const [lod, setLod] = useState('300')
   const [trab, setTrab] = useState(['mod'])
   const [plazo, setPlazo] = useState('nor')

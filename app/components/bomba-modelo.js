@@ -27,7 +27,7 @@ export function construir(opts) {
 
   const cache = {}
   const material = (clave, extra = {}) => {
-    const activa = clave === 'equipo' || clave === 'motor' || disc.includes(clave)
+    const activa = disc.includes(clave === 'equipo' || clave === 'motor' ? 'mec' : clave)
     const id = clave + (activa ? '1' : '0') + (extra.id || '')
     if (cache[id]) return cache[id]
     let m
