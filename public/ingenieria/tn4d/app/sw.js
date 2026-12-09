@@ -1,7 +1,7 @@
 // sw.js - TN4D sin conexión: guarda la app y las librerías para abrirla en terreno sin señal.
 // Los datos (registros, fotos) esperan en la cola de IndexedDB hasta que vuelve la conexión.
-const VERSION = "tn4d-v1";
-const BASE = ["./", "index.html", "app.js", "datos.js", "config.js", "manifest.webmanifest", "icono.svg",
+const VERSION = "tn4d-v2";
+const BASE = ["./", "index.html", "app.js", "cad.js", "datos.js", "config.js", "manifest.webmanifest", "icono.svg",
   "lib/three.min.js", "lib/OrbitControls.js", "lib/GLTFLoader.js"];
 self.addEventListener("install", e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(BASE)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(

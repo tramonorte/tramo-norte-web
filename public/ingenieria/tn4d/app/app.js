@@ -261,8 +261,9 @@ function initVisor() {
     if (g) S.sel.has(g) && (e.shiftKey || e.ctrlKey || e.metaKey) ? S.sel.delete(g) : S.sel.add(g);
     pintar(); ficha();
   });
+  if (window.TNCAD) TNCAD.init(V, dibujar);   // capa técnica CAD y selector de LOD (cad.js)
 }
-function dibujar() { if (!V.r || V.pend) return; V.pend = true; requestAnimationFrame(() => { V.pend = false; V.r.render(V.scene, V.cam); }); }
+function dibujar() { if (!V.r || V.pend) return; V.pend = true; requestAnimationFrame(() => { V.pend = false; V.r.render(V.scene, V.cam); if (window.TNCAD) TNCAD.render(); }); }
 
 function cargarGLB(buf, sidecar) {
   return new Promise((ok, mal) => {
@@ -293,6 +294,7 @@ function cargarGLB(buf, sidecar) {
       if (V.ctl) V.ctl.target.copy(c); V.cam.position.copy(c).add(new THREE.Vector3(.55, .45, .7).multiplyScalar(t)); V.cam.near = t / 1000; V.cam.far = t * 20; V.cam.updateProjectionMatrix(); if (V.ctl) V.ctl.update();
       if (V.sin3D) $("#carga").textContent = "Este equipo no puede dibujar 3D (WebGL apagado). El cronograma, Campo y Control funcionan igual.";
       else $("#carga").hidden = true;
+      if (window.TNCAD && !V.sin3D) TNCAD.modelo(S.elems);
       resolverVinculos(); ok();
     }, er => { $("#carga").textContent = "No se pudo leer el modelo."; mal(er); });
   });
