@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { capaCAD } from './cadcapa.js';
 import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
@@ -73,6 +74,7 @@ const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 6000);
 camera.position.set(26, 14, 28);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.maxPolarAngle = Math.PI * .495; controls.target.set(0, 4, 0);
+const cad = capaCAD({ box, scene, camera, controls, mount: box.querySelector('.ov.tr') });   // capa técnica CAD + LOD
 scene.add(new THREE.HemisphereLight(0xeaf1ff, 0xcbb799, .9));
 const sun = new THREE.DirectionalLight(0xfff1dc, 2.6); sun.position.set(30, 40, 22); sun.castShadow = true;
 Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 160 }); sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0005; sun.shadow.normalBias = .04;
@@ -156,7 +158,12 @@ async function loadModel() {
   const gl = await new Promise((res, rej) => loader.parse(toGLB(j, bin), '', res, rej));
   let vis = {}; try { vis = await (await fetch('models/vis.json')).json(); } catch (e) { }
   const byNode = new Map(); gl.parser.associations.forEach((v, o) => { if (v && v.nodes !== undefined && vis[v.nodes] && o.isObject3D) byNode.set(o, vis[v.nodes]); });
-  M = setupModel(gl.scene, gl.animations, byNode); stage.add(M.wrap); prog.hidden = true; if (!scaleEl.hidden) buildScale();
+  M = setupModel(gl.scene, gl.animations, byNode); stage.add(M.wrap); prog.hidden = true;
+  { // tags CAD: una pieza por nombre (la de mayor tamaño), con su dimensión mayor
+    const porNombre = new Map();
+    for (const m of M.meshes) { const n = m.userData.label; if (!n) continue; const s = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3()), d = Math.max(s.x, s.y, s.z); if (!porNombre.has(n) || porNombre.get(n).d < d) porNombre.set(n, { obj: m, d }); }
+    cad.setModel({ meshes: M.meshes, caja: M.focus, elementos: [...porNombre].map(([n, e]) => ({ obj: e.obj, nombre: n, valor: 'L ' + Math.round(e.d * 1000).toLocaleString('es-CL') })) });
+  } if (!scaleEl.hidden) buildScale();
   $('marks').innerHTML = STEPS.map((s, k) => `<span class="mk" style="left:${(s.a / M.T * 100).toFixed(2)}%">${k + 1}</span>`).join('');
 }
 
@@ -428,7 +435,7 @@ renderer.setAnimationLoop(() => {
     if (tween.k >= 1) tween = null;
   }
   if (fx) { fx.material.uniforms.uK.value += dt; if (fx.material.uniforms.uK.value > 2) { scene.remove(fx); fx.geometry.dispose(); fx = null; } }
-  controls.update(); renderer.render(scene, camera);
+  controls.update(); renderer.render(scene, camera); cad.update();
 });
 controls.addEventListener('start', () => { tween = null; fly = null; auto = false; });
 setPlaying(false);

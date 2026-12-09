@@ -79,7 +79,7 @@ export class RackView {
       const pulse = .5 + .5 * Math.sin(clock.elapsedTime * 3.4);
       for (const m of this.hot || []) m.material.emissive.setHex(this.mode === '7d' ? 0xffffff : 0xffb020).multiplyScalar((this.mode === '7d' ? .05 : .15) + (this.mode === '7d' ? .15 : .3) * pulse);
       if (this.tw) { const t = this.tw; t.k = Math.min(1, t.k + dt / 1.4); const e = ease(t.k); cam.position.lerpVectors(t.p0, t.p1, e); ctl.target.lerpVectors(t.t0, t.t1, e); if (t.k >= 1) this.tw = null; }
-      ctl.update(); r.render(scene, cam);
+      ctl.update(); r.render(scene, cam); this.onRender && this.onRender();
     });
   }
   initCloud() {
