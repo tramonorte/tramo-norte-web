@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { capaCAD } from './cadcapa.js';
+import { persona } from './persona.js';
 import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
@@ -27,16 +28,16 @@ const STEPS = [
   { t: 'Retiro del bastidor de oruga', d: 'Se retira el bastidor con sus polines y la rueda tensora trasera; cierre del proceso.', a: 166, b: 999, k: /BASTIDOR|CARBODY|POLIN|RUEDA TENSORA TRASERA/i, cam: [75, 20], r: 12, ov: true }
 ];
 // elementos para comparar con escala humana (2D)
-const ELEMS = [
-  { n: 'Cilindro hidráulico de levante', re: /SISTEMA CILINDRO/i, d: 2.5 },
-  { n: 'Pala completa', re: null, d: 40 },
-  { n: 'Transmisión propel', re: /TRASMISION DE PROPULSION|BASE MONTAJE MOTOR|ACOPLAMIENTO DE MOTOR|FRENO DE PROPULSION|VENTILADOR DEL MOTOR/i, d: 3 },
-  { n: 'Durmiente', re: /DURMIENTE/i, d: .9 },
-  { n: 'Tensor Supernut', re: /TENSOR SUPERNUT|CUERPO TENSOR/i, d: .5 },
-  { n: 'Rueda tensora', re: /RUEDA TENSORA DELANTERA/i, d: 6 },
-  { n: 'Zapata de oruga', re: /^Mesh1[01]\d\|4100xpc-black-metal rust/, d: .9 },
-  { n: 'Grúa horquilla de apoyo', re: /\|Mat\.00/, d: 6, t: 160 },
-  { n: 'Carbody y bastidor', re: /BASTIDOR DE ORUGA|CARBODY/i, d: 8 }
+const ELEMS = [ // se toma la pieza más grande que calza con re y se le suman las que la tocan (holgura g, en m)
+  { n: 'Cilindro hidráulico de levante', re: /SISTEMA CILINDRO|SISTEMA DE LEVANTE/i, g: .15 },
+  { n: 'Pala completa', re: null, ex: /GANCHO|CADENA|Pulley|DURMIENTE|\|Mat\.00|\|col_mater|CANCAMOS/i, g: .4 },
+  { n: 'Transmisión propel', re: /TRASMISION DE PROPULSION|BASE MONTAJE MOTOR|ACOPLAMIENTO DE MOTOR|FRENO DE PROPULSION|VENTILADOR DEL MOTOR/i, g: .3 },
+  { n: 'Durmiente', re: /DURMIENTE/i, g: 0 },
+  { n: 'Tensor Supernut', re: /TENSOR SUPERNUT|CUERPO TENSOR/i, g: .01 },
+  { n: 'Rueda tensora', re: /RUEDA TENSORA DELANTERA/i, g: .2 },
+  { n: 'Zapata de oruga', re: /^Mesh1[01]\d\|4100xpc-black-metal rust/, solo: true },
+  { n: 'Grúa horquilla de apoyo', re: /\|Mat\.00/, g: .35, t: 160 },
+  { n: 'Carbody y bastidor', re: /BASTIDOR DE ORUGA|CARBODY/i, g: .3 }
 ];
 
 // colores coherentes por sistema (vista sólida)
@@ -336,38 +337,42 @@ function showTab(k) {
 }
 tabs.forEach((b, k) => b.onclick = () => showTab(k));
 $('back3d').onclick = () => showTab(0);
-const BODY = [[0, 1], [.045, .995], [.062, .975], [.068, .945], [.064, .915], [.055, .893], [.036, .876], [.034, .862], [.062, .846], [.118, .832], [.136, .815], [.142, .788], [.145, .72], [.142, .66], [.137, .6], [.132, .545], [.14, .515], [.137, .482], [.124, .47], [.111, .49], [.113, .545], [.114, .6], [.111, .66], [.104, .72], [.097, .752], [.094, .7], [.087, .63], [.092, .575], [.099, .53], [.097, .47], [.086, .38], [.072, .295], [.074, .22], [.058, .1], [.052, .05], [.074, .012], [.07, 0], [.02, 0], [.018, .045], [.024, .2], [.021, .29], [.017, .4], [.012, .45], [0, .475]];
-function person(ctx, x, yb, ppm) { // silueta humana de 1,75 m, vista frontal
-  const h = 1.75 * ppm, pts = [...BODY, ...BODY.slice(1, -1).reverse().map(([px, py]) => [-px, py])].map(([px, py]) => [x + px * h, yb - py * h]);
-  ctx.save();
-  ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.beginPath(); ctx.ellipse(x, yb, .2 * h, .018 * h, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#2b2c2f'; ctx.beginPath();
-  const n = pts.length, mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
-  let s0 = mid(pts[n - 1], pts[0]); ctx.moveTo(s0[0], s0[1]);
-  for (let i = 0; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n], m = mid(p, q); ctx.quadraticCurveTo(p[0], p[1], m[0], m[1]); }
-  ctx.closePath(); ctx.fill(); ctx.restore();
+function person(ctx, x, yb, ppm) { // trabajador de 1,75 m con casco (persona.js), con sombra en el piso
+  const h = 1.75 * ppm; ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.beginPath(); ctx.ellipse(x, yb, .19 * h, .016 * h, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  persona(ctx, x, yb, ppm, document.documentElement.dataset.tema === 'oscuro' ? '#d5dbe2' : '#2b2c2f');
+}
+// grupo conexo: la pieza más grande y todo lo que la toca (cajas con holgura g), en cadena
+function grupo(cands, g) {
+  const bx = cands.map(m => new THREE.Box3().setFromObject(m)).map((b, i) => [cands[i], b]).filter(([, b]) => !b.isEmpty());
+  if (!bx.length) return [];
+  const vol = b => { const z = b.getSize(new THREE.Vector3()); return z.x * z.y * z.z + 1e-6 * z.length(); };
+  let k = 0; bx.forEach((e, i) => { if (vol(e[1]) > vol(bx[k][1])) k = i; });
+  const dentro = [bx[k]], resto = bx.filter((e, i) => i !== k);
+  for (let i = 0; g !== null && i < dentro.length; i++) {
+    const q = dentro[i][1].clone().expandByScalar(g);
+    for (let j = resto.length - 1; j >= 0; j--) if (q.intersectsBox(resto[j][1])) dentro.push(...resto.splice(j, 1));
+  }
+  return dentro.map(e => e[0]);
 }
 function buildScale() {
   scaleBuilt = true; const grid = scaleEl.querySelector('.sgrid'); grid.innerHTML = '';
   const keepF = focusSet, keepV = view; focusSet = new Set(); view = 0; applyLook();
   const keepT = t, keepBg = scene.background, oc = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 1000);
   oc.layers.set(1); scene.traverse(o => { if (o.isLight) o.layers.enable(1); });
+  const estudio = [new THREE.HemisphereLight(0xffffff, 0x9a9488, 1.4), new THREE.DirectionalLight(0xffffff, 1.6)]; // luz pareja para que las piezas oscuras se lean
+  estudio.forEach(l => { l.layers.set(1); scene.add(l); }); oc.add(estudio[1]); estudio[1].position.set(.4, .6, 1); scene.add(oc); estudio[1].target.position.set(0, 0, -1); oc.add(estudio[1].target);
   const W = renderer.domElement.width, H = renderer.domElement.height;
   ELEMS.forEach((el, i) => {
     setT(el.t ?? 0); M.wrap.updateMatrixWorld(true);
-    let ms = partsOf(el.re);
-    if (!el.re) { const fb = M.focus.clone().expandByScalar(1); ms = ms.filter(m => fb.containsPoint(new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()))); }
-    else { // grupo más denso alrededor de la mediana
-      const cs = ms.map(m => new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()));
-      const med = new THREE.Vector3(...['x', 'y', 'z'].map(a => cs.map(c => c[a]).sort((p, q) => p - q)[cs.length >> 1] ?? 0));
-      ms = ms.filter((m, k) => cs[k].distanceTo(med) < el.d);
-    }
+    let ms = grupo(partsOf(el.re).filter(m => !(el.ex && el.ex.test(m.userData.raw))), el.solo ? null : el.g ?? .2);
     const b = new THREE.Box3(); ms.forEach(m => b.union(new THREE.Box3().setFromObject(m)));
     const card = document.createElement('figure'); card.className = 'scard';
     if (b.isEmpty()) { card.innerHTML = `<figcaption><b>${i + 1}</b> ${esc(el.n)}<small>No se encontró en el modelo</small></figcaption>`; grid.append(card); return; }
     const s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), side = s.x * s.y >= s.z * s.y; // mirar el lado más largo
     const wM = side ? s.x : s.z, hM = s.y, dir = side ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0);
     ms.forEach(m => m.layers.enable(1));
+    const ocultos = new Set(); ms.forEach(m => { for (let o = m; o; o = o.parent) if (!o.visible) { ocultos.add(o); o.visible = true; } });
     const asp = W / H, hh = Math.max(hM, wM / asp) * .55; oc.left = -hh * asp; oc.right = hh * asp; oc.top = hh; oc.bottom = -hh; oc.near = .1; oc.far = s.length() * 4 + 10;
     oc.position.copy(c).addScaledVector(dir, s.length() * 2 + 2); oc.lookAt(c); oc.updateProjectionMatrix();
     scene.background = null; renderer.setClearColor(0, 0); const sh = renderer.shadowMap.enabled; renderer.shadowMap.enabled = false;
@@ -376,7 +381,7 @@ function buildScale() {
     const pxPerM = H / (2 * hh), cw = Math.ceil(wM * pxPerM) + 4, ch = Math.ceil(hM * pxPerM) + 4;
     const snap = document.createElement('canvas'); snap.width = Math.max(2, cw); snap.height = Math.max(2, ch);
     snap.getContext('2d').drawImage(renderer.domElement, W / 2 - cw / 2, H / 2 - ch / 2, cw, ch, 0, 0, cw, ch);
-    ms.forEach(m => m.layers.disable(1));
+    ms.forEach(m => m.layers.disable(1)); ocultos.forEach(o => o.visible = false);
     // tarjeta 2D
     const cv = document.createElement('canvas'), CW = 640, CH = 420; cv.width = CW; cv.height = CH; const x = cv.getContext('2d');
     const totW = .9 + .6 + wM, totH = Math.max(1.75, hM) * 1.18, ppm = Math.min((CH - 90) / totH, (CW - 80) / totW), yb = CH - 46;
@@ -388,11 +393,12 @@ function buildScale() {
     const dim = (a, b2, y, label) => { x.strokeStyle = '#0071e3'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(a, y); x.lineTo(b2, y); x.moveTo(a, y - 6); x.lineTo(a, y + 6); x.moveTo(b2, y - 6); x.lineTo(b2, y + 6); x.stroke(); x.fillStyle = '#0071e3'; x.fillText(label, (a + b2) / 2, y + 26); };
     dim(ox, ox + ow, yb + 2, '');
     const nf = v => v.toLocaleString('es-CL', { maximumFractionDigits: v < 10 ? 1 : 0 });
-    x.fillStyle = 'rgba(29,29,31,.6)'; x.font = '500 18px "Century Gothic",CenturyGothic,Questrial,sans-serif'; x.textAlign = 'left'; x.fillText('1,75 m', x0 + .3 * ppm + 6, yb - 1.75 * ppm + 8);
+    x.fillStyle = 'rgba(29,29,31,.6)'; x.font = '500 18px "Century Gothic",CenturyGothic,Questrial,sans-serif'; if (ppm > 60) { x.textAlign = 'left'; x.fillText('1,75 m', x0 + .32 * ppm + 6, yb - 1.75 * ppm + 8); } else { x.textAlign = 'center'; x.fillText('1,75 m', x0, yb - 1.75 * ppm - 10); }
     card.innerHTML = `<figcaption><b>${i + 1}</b> ${esc(el.n)}<small>${nf(wM)} m de largo · ${nf(hM)} m de alto · ${nf(Math.max(wM, hM) / 1.75)}× una persona</small></figcaption>`;
     card.prepend(cv); grid.append(card);
   });
   focusSet = keepF; view = keepV; applyLook();
+  estudio.forEach(l => l.removeFromParent()); oc.removeFromParent();
   oc.layers.set(0); scene.background = keepBg; renderer.setClearColor(0, 0); setT(keepT); M.wrap.updateMatrixWorld(true);
 }
 
