@@ -1,5 +1,6 @@
 'use client'
 import { useMemo, useState } from 'react'
+import Bomba3D from './Bomba3D'
 
 // Tarifas SUPUESTAS (CLP neto por m², modelación LOD 300, obra residencial).
 // Reemplazar por los valores reales de Tramo Norte cuando estén.
@@ -30,6 +31,16 @@ const TRABAJOS = [
   { id: 'ren', nombre: 'Renderizado', texto: 'Imágenes y recorrido de alta calidad', pct: 0.12, fijo: 450000 },
   { id: 'app', nombre: 'App virtual', texto: 'Android, Windows, Unreal o Unity', pct: 0.2, fijo: 1800000 },
 ]
+const PLAZOS = [
+  { id: 'nor', nombre: 'Normal', texto: 'Según carga del equipo', f: 1 },
+  { id: 'pri', nombre: 'Prioritario', texto: 'Equipo dedicado', f: 1.15 },
+  { id: 'urg', nombre: 'Urgente', texto: 'Turnos extendidos', f: 1.3 },
+]
+const BASES = [
+  { id: 'cad', nombre: 'Planos CAD / IFC', texto: 'Información completa', f: 1 },
+  { id: 'pdf', nombre: 'Solo PDF', texto: 'Hay que redibujar', f: 1.12 },
+  { id: 'esc', nombre: 'Sin planos', texto: 'Requiere levantamiento o escáner', f: 1.25 },
+]
 const MINIMO = 450000
 const IVA = 0.19
 const WHATSAPP = '56921995196'
@@ -37,7 +48,7 @@ const HOJA_URL = 'https://script.google.com/macros/s/AKfycbyDTqHrX3kKAbp9i2rvqpW
 
 const clp = (n) => '$' + (Math.round(n / 1000) * 1000).toLocaleString('es-CL')
 
-function calcular({ obra, m2, disc, lod, trab }) {
+function calcular({ obra, m2, disc, lod, trab, plazo, base }) {
   const area = Math.max(0, Number(m2) || 0)
   if (!area || disc.length === 0 || trab.length === 0) return null
   const o = OBRAS.find((x) => x.id === obra)
@@ -48,6 +59,7 @@ function calcular({ obra, m2, disc, lod, trab }) {
   const modelo = area * porM2 * o.f * l.f * escala
   let neto = trab.includes('mod') ? modelo : modelo * 0.35 // sin modelación, se asume modelo existente
   TRABAJOS.filter((t) => t.id !== 'mod' && trab.includes(t.id)).forEach((t) => { neto += modelo * t.pct + t.fijo })
+  neto *= PLAZOS.find((x) => x.id === plazo).f * BASES.find((x) => x.id === base).f
   neto = Math.max(MINIMO, neto)
   const bajo = neto * 0.85, alto = neto * 1.15
   return { bajo, alto, ivaB: bajo * IVA, ivaA: alto * IVA, totB: bajo * (1 + IVA), totA: alto * (1 + IVA), porM2: neto / area }
@@ -68,11 +80,14 @@ export default function Cotizador() {
   const [disc, setDisc] = useState(['arq', 'est'])
   const [lod, setLod] = useState('300')
   const [trab, setTrab] = useState(['mod'])
+  const [plazo, setPlazo] = useState('nor')
+  const [base, setBase] = useState('cad')
+  const [copiado, setCopiado] = useState(false)
   const [c, setC] = useState({ nombre: '', empresa: '', correo: '', telefono: '' })
   const [enviado, setEnviado] = useState(false)
 
   const alternar = (lista, fijar, id) => fijar(lista.includes(id) ? lista.filter((x) => x !== id) : [...lista, id])
-  const r = useMemo(() => calcular({ obra, m2, disc, lod, trab }), [obra, m2, disc, lod, trab])
+  const r = useMemo(() => calcular({ obra, m2, disc, lod, trab, plazo, base }), [obra, m2, disc, lod, trab, plazo, base])
   const campo = (k) => (e) => setC({ ...c, [k]: e.target.value })
 
   const resumen = () => {
@@ -88,8 +103,14 @@ export default function Cotizador() {
       `Disciplinas: ${nom(DISCIPLINAS, disc)}`,
       `Nivel de detalle: ${LODS.find((x) => x.id === lod).nombre}`,
       `Trabajo: ${nom(TRABAJOS, trab)}`,
+      `Plazo: ${PLAZOS.find((x) => x.id === plazo).nombre}`,
+      `Información base: ${BASES.find((x) => x.id === base).nombre}`,
       r && `Rango referencial: ${clp(r.totB)} a ${clp(r.totA)} (IVA incluido)`,
     ].filter(Boolean)
+  }
+
+  const copiar = () => {
+    navigator.clipboard?.writeText(resumen().slice(1).join('\n')).then(() => { setCopiado(true); setTimeout(() => setCopiado(false), 2200) }).catch(() => {})
   }
 
   const enviar = (e) => {
@@ -110,12 +131,11 @@ export default function Cotizador() {
   return (
     <section className="cot">
       <div className="cot-color" aria-hidden="true"><i /><i /><i /></div>
-      <div className="cot-burbujas" aria-hidden="true"><i /><i /><i /><i /></div>
 
       <header className="cot-cabeza">
         <p className="cot-eyebrow">INGENIERÍA · COTIZADOR BIM</p>
         <h1>Cotiza tu modelo BIM<br />en menos de un minuto</h1>
-        <p className="cot-bajada">Elige el tipo de obra, la superficie, las disciplinas y el nivel de detalle. Te mostramos al instante un rango referencial en pesos chilenos.</p>
+        <p className="cot-bajada">Elige el tipo de obra, la superficie, las disciplinas y el nivel de detalle. El modelo 3D cambia con cada opción y te mostramos al instante un rango referencial en pesos chilenos.</p>
       </header>
 
       <div className="cot-grilla">
@@ -156,9 +176,34 @@ export default function Cotizador() {
               {TRABAJOS.map((t) => <Chip key={t.id} activo={trab.includes(t.id)} onClick={() => alternar(trab, setTrab, t.id)} sub={t.texto}>{t.nombre}</Chip>)}
             </div>
           </div>
+          <div className="burbuja cot-paso">
+            <h2><b>6</b> Plazo e información disponible</h2>
+            <div className="cot-chips cot-chips-trab">
+              {PLAZOS.map((x) => <Chip key={x.id} activo={plazo === x.id} onClick={() => setPlazo(x.id)} sub={x.texto}>{x.nombre}</Chip>)}
+            </div>
+            <div className="cot-chips cot-chips-trab cot-chips-sep">
+              {BASES.map((x) => <Chip key={x.id} activo={base === x.id} onClick={() => setBase(x.id)} sub={x.texto}>{x.nombre}</Chip>)}
+            </div>
+          </div>
+
+          <form className="burbuja cot-paso cot-contacto" onSubmit={enviar}>
+            <h2><b>7</b> Recibe tu cotización formal</h2>
+            <div className="cot-campos">
+            <input required placeholder="Nombre" value={c.nombre} onChange={campo('nombre')} />
+            <input placeholder="Empresa" value={c.empresa} onChange={campo('empresa')} />
+            <input required type="email" placeholder="Correo" value={c.correo} onChange={campo('correo')} />
+            <input type="tel" placeholder="Teléfono" value={c.telefono} onChange={campo('telefono')} />
+            </div>
+            <div className="cot-acciones">
+            <button className="boton" type="submit" disabled={!r}>Solicitar revisión formal</button>
+            <button type="button" className="cot-copiar" onClick={copiar}>{copiado ? 'Resumen copiado' : 'Copiar resumen'}</button>
+            </div>
+            {enviado && <p className="cot-ok">¡Gracias! Abrimos WhatsApp con tu resumen para enviarlo.</p>}
+          </form>
         </div>
 
         <aside className="cot-lado">
+          <Bomba3D lod={lod} disc={disc} trab={trab} />
           <div className="burbuja burbuja-grande cot-resultado" aria-live="polite">
             <p className="cot-eyebrow">RANGO ESTIMADO</p>
             {r ? (
@@ -175,18 +220,13 @@ export default function Cotizador() {
             ) : (
               <p className="cot-vacio">Ingresa la superficie y elige al menos una disciplina y un trabajo.</p>
             )}
+            <ul className="cot-ajustes">
+              <li><b>Puede bajar</b> con plantas repetitivas o alcance parcial.</li>
+              <li><b>Puede subir</b> con plazos urgentes, alta complejidad o poca información base.</li>
+            </ul>
             <p className="cot-aviso">Valor exprés referencial para una primera conversación; no es una cotización formal. El presupuesto final depende de la documentación disponible, la complejidad técnica, los plazos y la repetitividad del proyecto.</p>
           </div>
 
-          <form className="burbuja cot-contacto" onSubmit={enviar}>
-            <h2>Recibe tu cotización formal</h2>
-            <input required placeholder="Nombre" value={c.nombre} onChange={campo('nombre')} />
-            <input placeholder="Empresa" value={c.empresa} onChange={campo('empresa')} />
-            <input required type="email" placeholder="Correo" value={c.correo} onChange={campo('correo')} />
-            <input type="tel" placeholder="Teléfono" value={c.telefono} onChange={campo('telefono')} />
-            <button className="boton" type="submit" disabled={!r}>Solicitar revisión formal</button>
-            {enviado && <p className="cot-ok">¡Gracias! Abrimos WhatsApp con tu resumen para enviarlo.</p>}
-          </form>
         </aside>
       </div>
     </section>
