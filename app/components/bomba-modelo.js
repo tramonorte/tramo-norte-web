@@ -46,6 +46,8 @@ export function construir(opts) {
         clearcoatRoughness: 0.25,
         flatShading: n === 1,
       })
+      // Arquitectura en modo técnico: hormigón translúcido para leer la grilla y el equipo
+      if (clave === 'arq' && !render) { m.transparent = true; m.opacity = 0.42; m.depthWrite = false }
     }
     m.userData.activa = activa
     cache[id] = m
@@ -338,7 +340,88 @@ export function construir(opts) {
   let nube = null
   if (asb) nube = nubeDePuntos(solidos)
 
-  return { raiz, nube, choques, elementos: raiz.children.length, n }
+  const notas = anotaciones(n, disc)
+  const elementos = raiz.children.length
+  raiz.add(notas.grupo)
+  return { raiz, nube, choques, elementos, n, etiquetas: notas.etiquetas, params: notas.params }
+}
+
+// ---------------- Capa técnica tipo CAD: grilla de ejes, cotas paramétricas y tags ----------------
+function anotaciones(n, disc) {
+  const grupo = new THREE.Group()
+  const etiquetas = []
+  const tinta = new THREE.LineBasicMaterial({ color: 0x4f6d8a, transparent: true, opacity: 0.85, depthTest: false })
+  const fina = new THREE.LineBasicMaterial({ color: 0x4f6d8a, transparent: true, opacity: 0.35, depthTest: false })
+  const linea = (pts, mat = tinta) => { const g = new THREE.BufferGeometry().setFromPoints(pts); const l = new THREE.LineSegments(g, mat); l.renderOrder = 5; grupo.add(l) }
+  const V = (x, y, z) => new THREE.Vector3(x, y, z)
+  // cota alineada: a→b desplazada por d, con líneas de referencia y marcas a 45°
+  const cota = (a, b, d, nombre, valor) => {
+    const a2 = a.clone().add(d), b2 = b.clone().add(d)
+    const dir = b.clone().sub(a).normalize(), nd = d.clone().normalize()
+    const t = dir.clone().add(nd).normalize().multiplyScalar(0.06)
+    linea([a, a2.clone().addScaledVector(nd, 0.06), b, b2.clone().addScaledVector(nd, 0.06)], fina)
+    linea([a2, b2, a2.clone().sub(t), a2.clone().add(t), b2.clone().sub(t), b2.clone().add(t)])
+    etiquetas.push({ pos: a2.clone().add(b2).multiplyScalar(0.5).addScaledVector(nd, 0.12), nombre, valor, tipo: 'cota' })
+  }
+  const tag = (pos, nombre, valor, tipo = 'tag', ancla) => {
+    if (ancla) linea([ancla, pos], fina)
+    etiquetas.push({ pos, nombre, valor, tipo })
+  }
+
+  // Grilla de ejes estructurales (A, B, C / 1, 2) con línea de trazo
+  const eje = new THREE.LineDashedMaterial({ color: 0x7c93a8, dashSize: 0.18, gapSize: 0.08, transparent: true, opacity: 0.55, depthTest: false })
+  ;[-3, 0.1, 3.2].forEach((x, i) => {
+    const g = new THREE.BufferGeometry().setFromPoints([V(x, -0.15, -2.4), V(x, -0.15, 2.7)]); const l = new THREE.Line(g, eje); l.computeLineDistances(); grupo.add(l)
+    etiquetas.push({ pos: V(x, -0.15, 2.95), nombre: 'ABC'[i], tipo: 'eje' })
+  })
+  ;[-1.6, 1.6].forEach((z, i) => {
+    const g = new THREE.BufferGeometry().setFromPoints([V(-3.9, -0.15, z), V(4.0, -0.15, z)]); const l = new THREE.Line(g, eje); l.computeLineDistances(); grupo.add(l)
+    etiquetas.push({ pos: V(-4.25, -0.15, z), nombre: String(i + 1), tipo: 'eje' })
+  })
+  // triada de coordenadas
+  const o = V(-3.6, 0.02, 2.4)
+  const ejeC = (v, c, t) => { const g = new THREE.BufferGeometry().setFromPoints([o, o.clone().add(v)]); const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: c, depthTest: false })); l.renderOrder = 6; grupo.add(l); etiquetas.push({ pos: o.clone().addScaledVector(v, 1.25), nombre: t, tipo: 'xyz' }) }
+  ejeC(V(0.5, 0, 0), 0xc0504a, 'X'); ejeC(V(0, 0.5, 0), 0x5a9a62, 'Y'); ejeC(V(0, 0, -0.5), 0x4a74b0, 'Z')
+
+  // Cotas generales (LOD 200 en adelante)
+  cota(V(-1.35, 0.34, 0.6), V(2.05, 0.34, 0.6), V(0, 0, 0.55), 'L_skid', '3.400')
+  cota(V(2.05, 0.34, -0.6), V(2.05, 0.34, 0.6), V(0.55, 0, 0), 'B_skid', '1.200')
+  cota(V(-1.35, 0, 0.6), V(-1.35, 0.96, 0.6), V(-0.45, 0, 0), 'EL_eje', '+0.960')
+  const params = [
+    { n: 'Envolvente', v: 'sin parámetros' },
+    { n: 'Familias', v: '6 tipos genéricos' },
+    { n: 'Q', v: '120 m³/h' }, { n: 'H', v: '45 m' }, { n: 'P', v: '30 kW' }, { n: 'n', v: '1.480 rpm' },
+  ]
+  let lista = n === 0 ? params.slice(0, 1) : n === 1 ? params.slice(1, 2) : params.slice(2)
+  if (n >= 1) {
+    cota(V(0.75, 0.96 + 0.33, -0.2), V(2.11, 0.96 + 0.33, -0.2), V(0, 0.35, 0), 'L_motor', '1.360')
+    tag(V(-0.55, 0.3, -0.9), 'Ø_voluta', '740', 'param', V(-0.55, 0.6, -0.3))
+  }
+  if (n >= 2) {
+    if (disc.includes('pip') || true) {
+      tag(V(-1.7, 1.45, 0.4), 'DN_succ', '150', 'param', V(-1.7, 0.96, 0))
+      tag(V(-0.2, 1.9, 0.9), 'DN_desc', '100', 'param', V(-0.55, 1.7, 0.27))
+      cota(V(-0.55, 0, 1.2), V(-0.55, 2.45, 1.2), V(-0.5, 0, 0), 'EL_TOP', '+2.450')
+      tag(V(-2.2, 1.55, -0.2), 'HV-101', 'compuerta', 'tag', V(-2.2, 1.2, 0))
+      tag(V(0.25, 1.85, 0.5), 'CV-101', 'retención', 'tag', V(-0.55, 1.88, 0.27))
+    }
+    tag(V(2.9, 2.05, 1.5), 'LCS-101', 'IP65', 'tag', V(2.9, 1.66, 1.15))
+  }
+  if (n >= 3) {
+    tag(V(-1.45, 0.55, 0.85), 'Pernos', '8× M16 · 150#', 'param', V(-0.98, 0.96, 0.1))
+    tag(V(0.35, -0.05, 1.05), 'Anclaje', '6× M20 L=160', 'param', V(0.35, 0.1, 0.61))
+    tag(V(0.6, 2.95, 0.8), 'PI-101', '0–10 bar', 'tag', V(0.0, 2.8, 0.29))
+    tag(V(2.7, 3.55, -0.5), 'Ducto', '600 × 380', 'param', V(2.4, 3.2, -0.7))
+    tag(V(-2.75, 0.5, -0.6), 'Soporte', 'PS-03', 'tag', V(-2.75, 0.4, 0))
+    lista = lista.concat([{ n: 'Brida', v: 'ASME B16.5' }])
+  }
+  if (n === 4) {
+    tag(V(-0.9, 1.2, 0.75), 'Δ', '+12 mm', 'desv', V(-0.98, 0.96, 0.1))
+    tag(V(1.5, 1.6, 0.9), 'Δ', '−7 mm', 'desv', V(1.3, 1.29, 0.3))
+    tag(V(1.9, 2.75, 0.8), 'Δ', '+4 mm', 'desv', V(1.6, 2.45, 0.27))
+    lista = [{ n: 'Escaneo', v: 'tolerancia ±5 mm' }].concat(lista)
+  }
+  return { grupo, etiquetas, params: lista }
 }
 
 // Muestrea puntos sobre las superficies, como un escaneo láser real

@@ -42,6 +42,24 @@ const BASES = [
   { id: 'esc', nombre: 'Sin planos', texto: 'Requiere levantamiento o escáner', f: 1.25 },
 ]
 const MINIMO = 450000
+// Superficie: deslizador logarítmico (precisión fina en obras chicas, alcance hasta 100.000 m²)
+const M2_MIN = 20, M2_MAX = 100000
+const pasoM2 = (v) => (v < 200 ? 5 : v < 1000 ? 10 : v < 5000 ? 50 : v < 20000 ? 100 : 500)
+const redondear = (v) => { const p = pasoM2(v); return Math.min(M2_MAX, Math.max(M2_MIN, Math.round(v / p) * p)) }
+const aDeslizador = (v) => Math.round((Math.log(Math.max(M2_MIN, Math.min(M2_MAX, v)) / M2_MIN) / Math.log(M2_MAX / M2_MIN)) * 1000)
+const deDeslizador = (x) => redondear(M2_MIN * Math.pow(M2_MAX / M2_MIN, x / 1000))
+const PRESETS = [120, 500, 1000, 2500, 5000, 10000]
+// Textura de fondo: curvas de nivel suaves (se mueven lento detrás del vidrio)
+const CURVAS = Array.from({ length: 26 }, (_, i) => {
+  const y0 = i * 46
+  let d = `M -200 ${y0}`
+  for (let x = -200; x <= 2200; x += 60) {
+    const y = y0 + Math.sin(x / 210 + i * 0.55) * 26 + Math.sin(x / 97 + i * 1.3) * 9 + Math.cos(x / 430 - i * 0.2) * 18
+    d += ` L ${x} ${y.toFixed(1)}`
+  }
+  return d
+})
+const miles = (n) => Number(n).toLocaleString('es-CL')
 const IVA = 0.19
 const WHATSAPP = '56921995196'
 const HOJA_URL = 'https://script.google.com/macros/s/AKfycbyDTqHrX3kKAbp9i2rvqpWCj8DR-t-w7jkdrEBkqjig8_EbDUwpIhySbIeuYjcMa7rV/exec'
@@ -62,7 +80,7 @@ function calcular({ obra, m2, disc, lod, trab, plazo, base }) {
   neto *= PLAZOS.find((x) => x.id === plazo).f * BASES.find((x) => x.id === base).f
   neto = Math.max(MINIMO, neto)
   const bajo = neto * 0.85, alto = neto * 1.15
-  return { bajo, alto, ivaB: bajo * IVA, ivaA: alto * IVA, totB: bajo * (1 + IVA), totA: alto * (1 + IVA), porM2: neto / area }
+  return { escala, bajo, alto, ivaB: bajo * IVA, ivaA: alto * IVA, totB: bajo * (1 + IVA), totA: alto * (1 + IVA), porM2: neto / area }
 }
 
 function Chip({ activo, onClick, children, sub }) {
@@ -77,6 +95,7 @@ function Chip({ activo, onClick, children, sub }) {
 export default function Cotizador() {
   const [obra, setObra] = useState('res')
   const [m2, setM2] = useState('850')
+  const [editM2, setEditM2] = useState(false)
   const [disc, setDisc] = useState(['arq', 'est'])
   const [lod, setLod] = useState('300')
   const [trab, setTrab] = useState(['mod'])
@@ -99,7 +118,7 @@ export default function Cotizador() {
       c.correo && `Correo: ${c.correo}`,
       c.telefono && `Teléfono: ${c.telefono}`,
       `Tipo de obra: ${OBRAS.find((x) => x.id === obra).nombre}`,
-      `Superficie: ${Number(m2).toLocaleString('es-CL')} m²`,
+      `Superficie: ${miles(m2)} m²`,
       `Disciplinas: ${nom(DISCIPLINAS, disc)}`,
       `Nivel de detalle: ${LODS.find((x) => x.id === lod).nombre}`,
       `Trabajo: ${nom(TRABAJOS, trab)}`,
@@ -131,6 +150,13 @@ export default function Cotizador() {
   return (
     <section className="cot">
       <div className="cot-color" aria-hidden="true"><i /><i /><i /></div>
+      <div className="cot-textura" aria-hidden="true">
+        {[0, 1].map((k) => (
+          <svg key={k} className={'cot-curvas cot-curvas-' + k} viewBox="0 0 2000 1200" preserveAspectRatio="none">
+            {CURVAS.map((d, i) => <path key={i} d={d} />)}
+          </svg>
+        ))}
+      </div>
 
       <header className="cot-cabeza">
         <p className="cot-eyebrow">INGENIERÍA · COTIZADOR BIM</p>
@@ -148,12 +174,24 @@ export default function Cotizador() {
           </div>
 
           <div className="burbuja cot-paso">
-            <h2><b>2</b> Superficie aproximada</h2>
+            <h2><b>2</b> Superficie a modelar</h2>
             <div className="cot-m2">
-              <input type="number" min="1" inputMode="numeric" value={m2} onChange={(e) => setM2(e.target.value)} aria-label="Superficie en metros cuadrados" />
-              <span>m²</span>
+              <button type="button" className="cot-mas" aria-label="Restar" onClick={() => setM2(String(redondear(Math.max(M2_MIN, (Number(m2) || 0) - pasoM2(Number(m2) || 0)))))}>−</button>
+              <label className="cot-m2-campo">
+                <input type="text" inputMode="numeric" value={editM2 ? m2 : miles(m2 || 0)}
+                  onFocus={() => setEditM2(true)} onBlur={() => { setEditM2(false); if (Number(m2) > M2_MAX) setM2(String(M2_MAX)) }}
+                  onChange={(e) => setM2(e.target.value.replace(/\D/g, '').slice(0, 6))} aria-label="Superficie en metros cuadrados" />
+                <span>m²</span>
+              </label>
+              <button type="button" className="cot-mas" aria-label="Sumar" onClick={() => setM2(String(redondear((Number(m2) || 0) + pasoM2(Number(m2) || 0))))}>+</button>
+              <p className="cot-m2-eq">{Number(m2) > 0 ? <>Equivale a una planta de <b>{Math.round(Math.sqrt(Number(m2)))} × {Math.round(Math.sqrt(Number(m2)))} m</b><br />Ajuste por escala <b>{r ? (r.escala >= 1 ? '+' : '−') + Math.abs(Math.round((r.escala - 1) * 100)) + ' %' : '—'}</b></> : 'Ingresa la superficie'}</p>
             </div>
-            <input className="cot-rango" type="range" min="50" max="20000" step="50" value={Math.min(20000, Number(m2) || 50)} onChange={(e) => setM2(e.target.value)} aria-label="Ajustar superficie" />
+            <input className="cot-rango" type="range" min="0" max="1000" step="1" value={aDeslizador(Number(m2) || M2_MIN)} onChange={(e) => setM2(String(deDeslizador(Number(e.target.value))))} aria-label="Ajustar superficie"
+              style={{ '--lleno': aDeslizador(Number(m2) || M2_MIN) / 10 + '%' }} />
+            <div className="cot-escala" aria-hidden="true"><span>20</span><span>100</span><span>1.000</span><span>10.000</span><span>100.000 m²</span></div>
+            <div className="cot-presets">
+              {PRESETS.map((v) => <button type="button" key={v} className={Number(m2) === v ? 'activo' : ''} onClick={() => setM2(String(v))}>{miles(v)} m²</button>)}
+            </div>
           </div>
 
           <div className="burbuja cot-paso">
