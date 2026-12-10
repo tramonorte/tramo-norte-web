@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import Logo from './Logo'
 import Tema from './Tema'
 
@@ -23,6 +24,8 @@ export default function Header() {
   const [abierto, setAbierto] = useState(false)
   const [bajo, setBajo] = useState(false)
   const cerrar = () => setAbierto(false)
+  // En las páginas de Ingeniería el presupuesto va al Cotizador BIM; en el resto, al formulario general
+  const presupuesto = (usePathname() || '').startsWith('/ingenieria') ? '/ingenieria/cotizador' : '/#contacto'
   useEffect(() => {
     const alBajar = () => setBajo(window.scrollY > 24)
     alBajar()
@@ -48,7 +51,7 @@ export default function Header() {
         </div>
       </nav>
       <Tema />
-      <Link href="/#contacto" className="cab-cta" onClick={cerrar}>PRESUPUESTO GRATIS</Link>
+      <Link href={presupuesto} className="cab-cta" onClick={cerrar}>PRESUPUESTO GRATIS</Link>
       <button
         type="button"
         className="cab-menu"

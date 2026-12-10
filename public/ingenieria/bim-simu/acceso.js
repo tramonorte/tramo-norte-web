@@ -75,6 +75,7 @@ function ponerModo(m) {
 }
 $('tabIn').onclick = () => ponerModo('in');
 $('tabReg').onclick = () => ponerModo('reg');
+$('bCrear').onclick = e => { e.preventDefault(); ponerModo('reg'); $('acceso').scrollIntoView({ behavior: 'smooth' }); setTimeout(() => $('iNom').focus({ preventScroll: true }), 500); };
 $('bOlvido').onclick = () => ponerModo(modo === 'olvido' ? 'in' : 'olvido');
 if (api.demo) $('nota').textContent = 'Vista previa: las cuentas de prueba se guardan solo en este navegador.';
 
@@ -104,7 +105,6 @@ $('fNueva').addEventListener('submit', async e => {
 let dentro = false;
 async function entrar(u) {
   if (dentro || !u) return; dentro = true;
-  $('fPala')?.remove(); // libera el visor de la pala antes de cargar el simulador
   document.body.classList.add('en-simu'); $('simu').hidden = false; $('usr').textContent = u.nombre;
   $('bSalir').onclick = async () => { await api.salir(); location.href = location.pathname; };
   const m = await import('./simu.js');
