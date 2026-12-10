@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { buildRack, DISC } from '../rack.js';
 import { trabajador, camioneta, dron, torreLuz } from './avatares.js';
+import { buildPlanta } from './planta.js';
 
 const $ = id => document.getElementById(id);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -20,6 +21,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const PISO = 148;                 // radio útil del fondo del rajo
 const PALA_POS = V(-34, 0, -8), PALA_ROT = .55;
 const RACK_POS = V(44, 0, -22);
+const MESETA = 84, PL = V(0, MESETA, -320); // la planta de procesos está en la meseta, al norte del rajo
 const INICIO = { pos: V(2, 0, 62), yaw: 0, pitch: -.03 };
 const ALTURA = { pie: 1.7, auto: 2.3 };
 const ASIENTO = V(-.42, 1.72, -.5); // ojo del conductor dentro de la camioneta
@@ -54,8 +56,13 @@ export function iniciar({ usuario, guardar }) {
   renderer.localClippingEnabled = true;
 
   const tex = new THREE.TextureLoader();
+  // cielo abierto para la meseta (el fondo del rajo es una foto de bancos)
+  const cieloTex = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256);
+    g.addColorStop(0, '#5f8fc4'); g.addColorStop(.42, '#a9c6e2'); g.addColorStop(.5, '#e4dccb'); g.addColorStop(1, '#c9b99c'); x.fillStyle = g; x.fillRect(0, 0, 4, 256);
+    const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  let fondoRajo = null;
   tex.load('../env/mina.jpg', t => {
-    t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; scene.background = t;
+    t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; fondoRajo = t; scene.background = t;
     const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; scene.environmentIntensity = .7; pm.dispose();
   });
   const matTierra = (rx, ry, col = 0xe2d6c0) => {
@@ -68,6 +75,7 @@ export function iniciar({ usuario, guardar }) {
   fondo.receiveShadow = true; fondo.userData.suelo = 'Fondo del rajo'; scene.add(fondo); suelos.push(fondo);
   // bancos del rajo: 7 bancos de 12 m de alto con bermas de 10 m
   const perfil = [new THREE.Vector2(PISO + 6, 0)]; { let r = PISO + 6, y = 0; for (let i = 0; i < 7; i++) { r += 6; y += 12; perfil.push(new THREE.Vector2(r, y)); r += 10; perfil.push(new THREE.Vector2(r, y)); } perfil.push(new THREE.Vector2(r + 900, y)); }
+  const RT = perfil[perfil.length - 2].x + 2; // borde superior del rajo
   const bancos = new THREE.Mesh(new THREE.LatheGeometry(perfil, 180), matTierra(90, 12, 0xd9cbb2));
   bancos.material.side = THREE.DoubleSide; bancos.receiveShadow = true; bancos.userData.suelo = 'Talud del rajo'; scene.add(bancos); suelos.push(bancos);
   // camino de acarreo con pretiles
@@ -90,7 +98,7 @@ export function iniciar({ usuario, guardar }) {
     for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.CapsuleGeometry(.06, .5, 4, 8), mt(chaleco)); b.position.set(s * .27, 1.12, 0); b.rotation.z = s * .08; g.add(b); }
     const cab = new THREE.Mesh(new THREE.SphereGeometry(.11, 14, 10), mt(0xc89b7b)); cab.position.y = 1.6; g.add(cab);
     const casco = new THREE.Mesh(new THREE.SphereGeometry(.135, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), mt(0xf4f4f2)); casco.position.y = 1.63; g.add(casco);
-    g.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.position.set(x, Math.hypot(x, z) > 200 ? MESETA : 0, z); g.rotation.y = ry; scene.add(g);
   };
 
   // ---------- avatares y torres de iluminación ----------
@@ -99,10 +107,15 @@ export function iniciar({ usuario, guardar }) {
   const AUTO = { pos: V(10, 0, 66), yaw: 0, vel: 0 }; // la camioneta queda estacionada donde la dejas
   const torres = [[-12, 20, 2.6], [60, 6, -2.2], [16, -60, 3.6], [-70, -40, .8]].map(([x, z, r]) => { const t = torreLuz(); t.position.set(x, 0, z); t.rotation.y = r; scene.add(t); return t; });
   let focos = false, focosAuto = true, baliza = true;
+  // planta de procesos
+  const planta = buildPlanta(); planta.grupo.position.copy(PL); scene.add(planta.grupo); planta.grupo.updateMatrixWorld(true);
+  planta.suelos.forEach(m => suelos.push(m));
+  planta.torres.forEach(([x, z], i) => { const t = torreLuz(); t.position.set(PL.x + x, MESETA, PL.z + z); t.rotation.y = i * 1.3; scene.add(t); torres.push(t); });
 
   // ---------- piezas (todo lo que se puede identificar, medir, ocultar y aislar) ----------
   const piezas = [];
-  const conjuntos = {}; // pala / rack: { caja, centro, nombre }
+  const conjuntos = {}; // pala / rack / planta y sus equipos: { caja, nombre, lejos }
+  const equiposEti = [];
   // pipe rack
   {
     const { group, meshes } = buildRack();
@@ -112,6 +125,17 @@ export function iniciar({ usuario, guardar }) {
     const caja = new THREE.Box3().setFromObject(group);
     conjuntos.rack = { caja, nombre: 'Pipe rack y sala de bombas' };
     persona(caja.max.x + 3, caja.max.z - 4, -1.2, 0xff7a1a); persona(caja.min.x - 2, caja.min.z + 6, .6, 0xc8e62c);
+  }
+  {
+    const total = new THREE.Box3();
+    for (const eq of planta.equipos) {
+      eq.caja.translate(PL); total.union(eq.caja);
+      for (let i = 0; i < eq.col.length; i += 4) { eq.col[i] += PL.x; eq.col[i + 1] += PL.z; eq.col[i + 2] += PL.x; eq.col[i + 3] += PL.z; }
+      eq.meshes.forEach(m => piezas.push(m));
+    }
+    conjuntos.planta = { caja: total, nombre: 'Planta de procesos', lejos: 2000 };
+    for (const eq of planta.equipos) if (!/Rieles|Cañería/.test(eq.nombre)) conjuntos['eq' + equiposEti.length] = equiposEti[equiposEti.length] = { caja: eq.caja, nombre: eq.nombre, lejos: 140, alto: 3 };
+    persona(PL.x + 30, PL.z - 40, 1, 0xff7a1a); persona(PL.x - 110, PL.z - 70, -1.4, 0xc8e62c); persona(PL.x + 85, PL.z - 240, 2.2, 0xff7a1a);
   }
   // pala: se carga aparte (16 MB)
   const PAL = [
@@ -190,8 +214,9 @@ export function iniciar({ usuario, guardar }) {
   let solidos = new Float32Array(0);
   function rehacerSolidos() {
     const arr = [], b = new THREE.Box3();
+    for (const eq of planta.equipos) if (eq.meshes.some(m => m.visible)) for (const x of eq.col) arr.push(x);
     for (const m of piezas) {
-      if (!m.visible || m.userData.vidrio) continue; b.setFromObject(m);
+      if (!m.visible || m.userData.vidrio || m.userData.grupo === 'planta') continue; b.setFromObject(m);
       if (b.max.y < .35 || b.min.y > 2.6) continue;
       const s = b.getSize(V()); if (Math.min(s.x, s.z) < .03 && Math.max(s.x, s.z) < .3) continue;
       arr.push(b.min.x, b.min.z, b.max.x, b.max.z);
@@ -213,12 +238,12 @@ export function iniciar({ usuario, guardar }) {
     }
     if (m === 'auto') {
       const lejos = Math.hypot(AUTO.pos.x - P.pos.x, AUTO.pos.z - P.pos.z) > 12;
-      if (lejos && de !== 'dron') { AUTO.pos.set(P.pos.x, 0, P.pos.z).add(V(Math.cos(P.yaw), 0, -Math.sin(P.yaw)).multiplyScalar(3)); AUTO.yaw = P.yaw; if (!silencio) aviso('La camioneta llegó a tu lado.', 1800); }
-      if (de === 'dron') { AUTO.pos.set(P.pos.x, 0, P.pos.z); if (Math.hypot(AUTO.pos.x, AUTO.pos.z) > PISO) AUTO.pos.setLength(PISO - 4).setY(0); AUTO.yaw = P.yaw; }
+      if (lejos && de !== 'dron') { AUTO.pos.set(P.pos.x, 0, P.pos.z).add(V(Math.cos(P.yaw), 0, -Math.sin(P.yaw)).multiplyScalar(3)); aZona(AUTO.pos); AUTO.yaw = P.yaw; if (!silencio) aviso('La camioneta llegó a tu lado.', 1800); }
+      if (de === 'dron') { AUTO.pos.set(P.pos.x, 0, P.pos.z); aZona(AUTO.pos); AUTO.yaw = P.yaw; }
       P.pos.copy(AUTO.pos); P.yaw = AUTO.yaw; P.orb = 0;
     }
     if (m === 'dron') P.pos.y = Math.max(P.pos.y, ALTURA[P.modo] || 1.7) + 6;
-    else { P.pos.y = 0; if (Math.hypot(P.pos.x, P.pos.z) > PISO) P.pos.setLength(PISO - 2).setY(0); }
+    else aZona(P.pos);
     P.modo = m; P.vel = 0; P.agachado = false; P.salto = 0; P.vy = 0;
     document.querySelectorAll('#modos button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m));
     $('alt').hidden = m !== 'dron';
@@ -230,7 +255,7 @@ export function iniciar({ usuario, guardar }) {
   const adelante = () => V(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)), derecha = () => V(Math.cos(P.yaw), 0, -Math.sin(P.yaw));
   function mover(dx, dz, rad) {
     const x = P.pos.x, z = P.pos.z, dentro = choca(x, z, rad);
-    const ok = (a, b) => Math.hypot(a, b) < PISO && (dentro || !choca(a, b, rad));
+    const z0 = zona(x, z) || 'rajo', ok = (a, b) => zona(a, b) === z0 && (dentro || !choca(a, b, rad));
     if (ok(x + dx, z + dz)) { P.pos.x += dx; P.pos.z += dz; return true; }
     if (ok(x + dx, z)) { P.pos.x += dx; return false; }
     if (ok(x, z + dz)) { P.pos.z += dz; return false; }
@@ -265,16 +290,19 @@ export function iniciar({ usuario, guardar }) {
       if (R > PISO) { const t = terrenoEn(R); if (P.pos.y < t + 1) P.pos.y = t + 1; }
       P.vel = v.length() * sp;
     }
+    if (P.modo !== 'dron') P.pos.y = sueloEn(P.pos.x, P.pos.z);
   }
+  const zona = (x, z) => { const R = Math.hypot(x, z); return R < PISO ? 'rajo' : R > RT && R < 880 ? 'meseta' : null; };
+  const sueloEn = (x, z) => { const R = Math.hypot(x, z); return R <= PISO ? 0 : R >= RT ? MESETA : terrenoEn(R); };
+  function aZona(p) { const R = Math.hypot(p.x, p.z); if (!zona(p.x, p.z)) { if (R >= 880) p.setY(0).setLength(870); else p.setY(0).setLength(R - PISO < RT - R ? PISO - 2 : RT + 3); } p.y = sueloEn(p.x, p.z); return p; }
   function terrenoEn(R) { let y = 0; for (let i = 1; i < perfil.length; i++) { const a = perfil[i - 1], b = perfil[i]; if (R >= a.x && R <= b.x) return b.x === a.x ? b.y : a.y + (b.y - a.y) * (R - a.x) / (b.x - a.x); if (R > b.x) y = b.y; } return y; }
   const dirCam = (yaw, pitch) => V(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
-  function sueloEn(x, z) { const R = Math.hypot(x, z); return R > PISO ? terrenoEn(R) : 0; }
   let reloj0 = 0;
   function camara(dt) {
     reloj0 += dt;
     const enAuto = P.modo === 'auto', enDron = P.modo === 'dron', enPie = P.modo === 'pie';
     // avatares
-    yo.visible = enPie && P.tercera; yo.position.set(P.pos.x, P.salto, P.pos.z); yo.rotation.y = P.yaw; yo.userData.animar(dt, Math.abs(P.vel), P.agachado);
+    yo.visible = enPie && P.tercera; yo.position.set(P.pos.x, P.pos.y + P.salto, P.pos.z); yo.rotation.y = P.yaw; yo.userData.animar(dt, Math.abs(P.vel), P.agachado);
     if (enAuto) { auto.position.copy(P.pos); auto.rotation.y = P.yaw; }
     else { auto.position.copy(AUTO.pos); auto.rotation.y = AUTO.yaw; }
     auto.userData.primera(enAuto && !P.tercera);
@@ -358,16 +386,16 @@ export function iniciar({ usuario, guardar }) {
   function tocar(x, y) {
     const r = cv.getBoundingClientRect(); ndc.set((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, camera);
     const lista = piezas.filter(m => m.visible && (rayosX ? true : !m.userData.vidrio)).concat(suelos);
-    return ray.intersectObjects(lista, false).find(h => !corte.on || h.object.userData.suelo || h.point.y <= corte.h) || null;
+    return ray.intersectObjects(lista, false).find(h => !corte.on || h.object.userData.suelo || h.point.y <= corte.base + corte.h) || null;
   }
-  const conjuntoDe = m => m.userData.grupo === 'rack' ? m.userData.el.meshes : [m];
+  const conjuntoDe = m => m.userData.grupo === 'rack' ? m.userData.el.meshes : m.userData.eq ? m.userData.eq.meshes : [m];
   function marcar(ms) {
     for (const m of sel) m.material.emissive?.setHex(0);
     sel = ms || []; for (const m of sel) m.material.emissive?.setHex(0x6b4300);
   }
   function infoPieza(m) {
     const b = new THREE.Box3(); conjuntoDe(m).forEach(x => b.expandByObject(x)); const s = b.getSize(V()), d = camera.position.distanceTo(b.getCenter(V()));
-    const k = m.userData.grupo === 'rack' ? `Pipe rack · ${DISC[m.userData.disc]?.name || ''}` : 'Pala P&H 4100XPC';
+    const k = m.userData.grupo === 'rack' ? `Pipe rack · ${DISC[m.userData.disc]?.name || ''}` : m.userData.grupo === 'planta' ? 'Planta de procesos' : 'Pala P&H 4100XPC';
     mostrarInfo(k, m.userData.label || 'Pieza', `${fmt(Math.max(s.x, s.z))} × ${fmt(Math.min(s.x, s.z))} × ${fmt(s.y)} m (largo × ancho × alto) · a ${fmt(d, 0)} m de ti`);
   }
   function mostrarInfo(k, t, p) { $('infoK').textContent = k; $('infoT').textContent = t; $('infoP').textContent = p; $('info').hidden = false; }
@@ -414,7 +442,7 @@ export function iniciar({ usuario, guardar }) {
   let etiquetas = [];
   function armarEtiquetas() {
     etiquetas.forEach(e => e.el.remove());
-    etiquetas = Object.values(conjuntos).map(c => { const el = document.createElement('div'); el.className = 'eti glass'; $('etis').appendChild(el); const p = c.caja.getCenter(V()); p.y = c.caja.max.y + 2; return { el, p, c }; });
+    etiquetas = Object.values(conjuntos).map(c => { const el = document.createElement('div'); el.className = 'eti glass' + (c.alto ? ' chica' : ''); $('etis').appendChild(el); const p = c.caja.getCenter(V()); p.y = c.caja.max.y + (c.alto || 2); return { el, p, c }; });
   }
   armarEtiquetas();
   const tmp = V();
@@ -430,10 +458,11 @@ export function iniciar({ usuario, guardar }) {
   function irA(q) {
     let p1, y1, t1;
     if (q === 'general') { ponerModo('dron', true); p1 = V(0, 85, 150); y1 = 0; t1 = -.5; }
+    else if (q === 'planta') { p1 = V(-20, MESETA + (P.modo === 'dron' ? 45 : 0), PL.z + 12); y1 = 0; t1 = P.modo === 'dron' ? -.3 : .04; if (P.modo === 'auto') AUTO.pos.copy(p1); }
     else {
       const c = conjuntos[q]; if (!c) { aviso('La pala aún se está cargando.'); return; }
       const ctr = c.caja.getCenter(V()), s = c.caja.getSize(V()), dist = Math.max(s.x, s.z) * .75 + 10;
-      const dir = V(0 - ctr.x, 0, 62 - ctr.z).normalize(); p1 = ctr.clone().addScaledVector(dir, dist); p1.y = P.modo === 'dron' ? Math.max(8, s.y * .7) : 0;
+      const dir = V(0 - ctr.x, 0, 62 - ctr.z).normalize(); p1 = ctr.clone().addScaledVector(dir, dist); p1.y = P.modo === 'dron' ? Math.max(8, s.y * .7) : 0; if (P.modo === 'auto') AUTO.pos.copy(p1);
       if (P.modo !== 'dron') { while (choca(p1.x, p1.z, .6) && dist < 200) p1.addScaledVector(dir, 2); }
       const to = ctr.clone().sub(p1); y1 = Math.atan2(-to.x, -to.z); t1 = P.modo === 'dron' ? -.25 : .08;
     }
@@ -448,7 +477,8 @@ export function iniciar({ usuario, guardar }) {
     if (destino) return;
     destino = { modo: P.modo === 'dron' ? 'pie' : P.modo, pos: P.pos.clone(), yaw: P.yaw, pitch: P.pitch, tercera: P.tercera };
     ponerModo('dron', true); P.tercera = false;
-    viaje = { p0: P.pos.clone(), p1: V(0, 250, 70), y0: P.yaw, y1: 0, t0: P.pitch, t1: -1.3, k: 0 };
+    const enPlanta = zona(destino.pos.x, destino.pos.z) === 'meseta';
+    viaje = { p0: P.pos.clone(), p1: enPlanta ? V(0, MESETA + 330, PL.z - 40) : V(0, 250, 70), y0: P.yaw, y1: 0, t0: P.pitch, t1: enPlanta ? -1.2 : -1.3, k: 0 };
     $('simu').classList.add('en-destino'); $('destino').hidden = false;
   }
   function salirDestino(volver) {
@@ -458,13 +488,13 @@ export function iniciar({ usuario, guardar }) {
     return d;
   }
   function viajarA(pt) {
-    const d = salirDestino(); const p = V(pt.x, 0, pt.z);
-    if (Math.hypot(p.x, p.z) > PISO - 3) p.setLength(PISO - 3).setY(0);
+    const d = salirDestino(); const p = aZona(V(pt.x, 0, pt.z));
     for (let i = 0; i < 60 && choca(p.x, p.z, 1.4); i++) p.add(V(0, 0, 2)); // fuera de los equipos
+    p.y = sueloEn(p.x, p.z);
     const desde = P.pos.clone();
     P.modo = 'dron'; ponerModo(d.modo, true); P.tercera = d.tercera; P.pos.copy(desde);
     if (P.modo === 'auto') { AUTO.pos.copy(p); }
-    const to = V(0, 0, 0).sub(p); const y1 = Math.abs(to.x) + Math.abs(to.z) > 1 ? Math.atan2(-to.x, -to.z) : P.yaw;
+    const to = (zona(p.x, p.z) === 'meseta' ? V(0, 0, PL.z - 200) : V(0, 0, 0)).sub(p); const y1 = Math.abs(to.x) + Math.abs(to.z) > 1 ? Math.atan2(-to.x, -to.z) : P.yaw;
     viaje = { p0: desde, p1: p, y0: P.yaw, y1, t0: P.pitch, t1: -.05, k: 0 };
     marcaDestino.position.set(p.x, .05, p.z); marcaDestino.visible = true; setTimeout(() => marcaDestino.visible = false, 1600);
   }
@@ -495,9 +525,10 @@ export function iniciar({ usuario, guardar }) {
   $('bHora').onclick = () => { const o = $('pHora').hidden; $('pHora').hidden = !o; $('pCorte').hidden = true; $('bHora').setAttribute('aria-pressed', o); $('bCorte').setAttribute('aria-pressed', corte.on); };
 
   // ---------- corte horizontal ----------
-  const corte = { on: false, h: 6, plano: new THREE.Plane(V(0, -1, 0), 6) };
+  const corte = { on: false, h: 6, base: 0, plano: new THREE.Plane(V(0, -1, 0), 6) };
   function aplicarCorte() {
-    corte.plano.constant = corte.h; const pl = corte.on ? [corte.plano] : null;
+    corte.base = zona(P.pos.x, P.pos.z) === 'meseta' || P.pos.y > 60 ? MESETA : 0;
+    corte.plano.constant = corte.base + corte.h; const pl = corte.on ? [corte.plano] : null;
     for (const m of piezas) { m.material.clippingPlanes = pl; m.material.clipShadows = true; m.material.needsUpdate = true; }
     $('corteT').textContent = fmt(corte.h, 1) + ' m';
   }
@@ -536,23 +567,29 @@ export function iniciar({ usuario, guardar }) {
 
   // ---------- mapa ----------
   const mc = $('mapaC'), mx = mc.getContext('2d'); let mapaT = 0;
-  const ESC = 170;
+  let ESC = 170, MC = V();
+  function vistaMapa() { if (zona(P.pos.x, P.pos.z) === 'meseta' || (P.modo === 'dron' && Math.hypot(P.pos.x, P.pos.z) > PISO + 40)) { ESC = 290; MC.set(0, 0, PL.z - 150); } else { ESC = 170; MC.set(0, 0, 0); } }
   function dibujarMapa() {
+    vistaMapa();
     const W = mc.clientWidth, dpr = Math.min(devicePixelRatio, 2); if (mc.width !== W * dpr) { mc.width = mc.height = W * dpr; }
-    const k = W / (ESC * 2), X = x => (x + ESC) * k, Z = z => (z + ESC) * k;
+    const k = W / (ESC * 2), X = x => (x - MC.x + ESC) * k, Z = z => (z - MC.z + ESC) * k;
     mx.setTransform(dpr, 0, 0, dpr, 0, 0); mx.clearRect(0, 0, W, W);
     mx.fillStyle = 'rgba(201,185,159,.55)'; mx.beginPath(); mx.arc(X(0), Z(0), PISO * k, 0, 7); mx.fill();
+    mx.strokeStyle = 'rgba(120,108,92,.5)'; mx.lineWidth = 1; mx.beginPath(); mx.arc(X(0), Z(0), RT * k, 0, 7); mx.stroke();
     mx.fillStyle = 'rgba(120,108,92,.45)'; mx.fillRect(X(-3), Z(-PISO), 14 * k, PISO * 2 * k);
     mx.fillStyle = 'rgba(160,140,115,.6)'; for (const [x, z, r] of acopios) { mx.beginPath(); mx.arc(X(x), Z(z), r * k, 0, 7); mx.fill(); }
+    mx.fillStyle = 'rgba(207,194,171,.7)'; mx.fillRect(X(PL.x - 280), Z(PL.z - 380), 560 * k, 400 * k);
+    for (const h of planta.huellas) { mx.fillStyle = h.color; const c = h.caja; mx.fillRect(X(c.min.x), Z(c.min.z), Math.max(1.5, (c.max.x - c.min.x) * k), Math.max(1.5, (c.max.z - c.min.z) * k)); }
     for (const [q, col] of [['rack', '#c9a40f'], ['pala', '#1d1d1f']]) { const c = conjuntos[q]; if (!c) continue; mx.fillStyle = col; mx.fillRect(X(c.caja.min.x), Z(c.caja.min.z), (c.caja.max.x - c.caja.min.x) * k, (c.caja.max.z - c.caja.min.z) * k); }
     mx.save(); mx.translate(X(P.pos.x), Z(P.pos.z)); mx.rotate(-P.yaw);
     mx.fillStyle = 'rgba(255,176,32,.28)'; mx.beginPath(); mx.moveTo(0, 0); mx.arc(0, 0, 26, -Math.PI / 2 - .5, -Math.PI / 2 + .5); mx.fill();
     mx.fillStyle = '#ffb020'; mx.strokeStyle = '#1d1d1f'; mx.lineWidth = 1.5; mx.beginPath(); mx.moveTo(0, -7); mx.lineTo(5, 5); mx.lineTo(0, 2.5); mx.lineTo(-5, 5); mx.closePath(); mx.fill(); mx.stroke(); mx.restore();
   }
   $('mapa').addEventListener('click', e => {
-    const r = mc.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * ESC * 2 - ESC, z = (e.clientY - r.top) / r.height * ESC * 2 - ESC;
-    const p1 = V(x, P.modo === 'dron' ? P.pos.y : 0, z); if (Math.hypot(x, z) > PISO - 2) p1.setY(0).setLength(PISO - 2).setY(P.modo === 'dron' ? P.pos.y : 0);
+    const r = mc.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * ESC * 2 - ESC + MC.x, z = (e.clientY - r.top) / r.height * ESC * 2 - ESC + MC.z;
+    const p1 = aZona(V(x, 0, z)); if (P.modo === 'dron') p1.y = Math.max(P.pos.y, p1.y + 10);
     if (P.modo !== 'dron' && choca(p1.x, p1.z, .6)) { aviso('Ahí hay un equipo. Toca un punto libre o cambia a dron.'); return; }
+    if (P.modo === 'auto') AUTO.pos.copy(p1);
     viaje = { p0: P.pos.clone(), p1, y0: P.yaw, y1: P.yaw, t0: P.pitch, t1: P.pitch, k: 0 };
   });
 
@@ -627,10 +664,11 @@ export function iniciar({ usuario, guardar }) {
   renderer.setAnimationLoop(() => {
     const dt = Math.min(reloj.getDelta(), .1);
     paso(dt); camara(dt); renderer.render(scene, camera);
-    for (const e of etiquetas) proyectar(e.p, e.el, `${esc(e.c.nombre)}<small>${fmt(camera.position.distanceTo(e.p), 0)} m</small>`);
+    for (const e of etiquetas) { const d = camera.position.distanceTo(e.p); if (d > (e.c.lejos || 600) || (e.c.lejos === 2000 && d < 220)) { e.el.style.display = 'none'; continue; } proyectar(e.p, e.el, `${esc(e.c.nombre)}<small>${fmt(d, 0)} m</small>`); }
     for (const m of medidas) proyectar(m.mid, m.el);
     chipT += dt; if (chipT > .15) { chipT = 0; $('velM').textContent = destino ? 'Vista general' : NOMBRE_MODO[P.modo] + (P.modo === 'auto' ? ' 4×4' : ''); $('velV').textContent = destino ? 'Toca un punto' : P.modo === 'dron' ? `Alt. ${fmt(P.pos.y, 1)} m` : `${fmt(Math.abs(P.vel) * 3.6, 0)} km/h`; }
     calidad(dt);
+      if (fondoRajo) { const arriba = camera.position.y > MESETA - 4 && Math.hypot(camera.position.x, camera.position.z) > PISO + 30; const bg = arriba ? cieloTex : fondoRajo; if (scene.background !== bg) scene.background = bg; }
     mapaT += dt; if (mapaT > .1) { mapaT = 0; dibujarMapa(); }
   });
   cargarPala();
