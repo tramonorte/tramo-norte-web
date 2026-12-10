@@ -165,6 +165,17 @@ footer.x{display:none}
 .tn-cab .tn-cta:hover{background:rgba(255,255,255,.92);color:var(--ink)}
 .tn-menu{display:none}
 .tn-intro{padding-top:calc(var(--u)*150)}
+/* portada con la app de fondo, como BIM-SIMU */
+.tn-portada{position:relative;isolation:isolate;min-height:min(88svh,calc(var(--u)*820));display:grid;align-items:end;padding-bottom:calc(var(--u)*90);color:#fff}
+.tn-portada::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(14,16,19,.86),rgba(14,16,19,.55) 48%,rgba(14,16,19,.12)),linear-gradient(0deg,rgba(14,16,19,.5),transparent 40%),url(/img/tn4d/portada.webp) right center/cover}
+.tn-portada .tn-intro{width:100%}
+.tn-portada h1{font-size:clamp(36px,calc(var(--u)*56),66px);max-width:15ch}
+.tn-portada .eyebrow,.tn-portada .migas a{color:rgba(255,255,255,.72)}.tn-portada .migas{color:rgba(255,255,255,.72)}.tn-portada .migas a:hover{color:#fff}
+.tn-portada p.mute{color:rgba(255,255,255,.86);max-width:52ch}
+.tn-portada-botones a{text-decoration:none}.tn-portada-botones{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}
+.tn-portada-botones .btn{color:#fff;background:rgba(255,255,255,.14);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.tn-portada-botones .btn:hover{background:rgba(255,255,255,.26)}
+.tn-portada-botones .btn.primary{background:#fff;color:#1d1d1f}.tn-portada-botones .btn.primary:hover{background:#e9ecef}
 .tn-intro h1{max-width:18ch}
 .tn-intro p{font-size:18px}
 header.top{top:calc(var(--u)*100);margin-top:28px}
@@ -189,6 +200,8 @@ section{scroll-margin-top:calc(var(--u)*170)}
  .tn-abierta .tn-nav{display:flex;flex-direction:column}.tn-abierta .tn-nav a{position:static;padding:13px 24px;font-size:13px}.tn-abierta .tn-nav>a::after{display:none}
  .tn-abierta .tn-cta{display:flex;position:static;width:auto;height:44px;margin:8px 16px 0;font-size:13px}
  .tn-intro{padding-top:96px}
+ .tn-portada{min-height:auto;padding-bottom:48px}
+ .tn-portada::before{background:linear-gradient(180deg,rgba(14,16,19,.55),rgba(14,16,19,.88) 55%),url(/img/tn4d/portada.webp) 78% top/cover}
  header.top{top:76px}
  .tn-pie-caja{grid-template-columns:1fr;border-radius:34px;padding:28px 24px}.tn-pie-m{justify-items:start;text-align:left}
 }
@@ -268,11 +281,14 @@ section{scroll-margin-top:calc(var(--u)*170)}
   <a href="/ingenieria/cotizador" class="tn-cta">PRESUPUESTO GRATIS</a>
   <button type="button" class="tn-menu" id="tnMenu" aria-label="Abrir menú" aria-expanded="false"><span></span><span></span><span></span></button>
 </header>
+<div class="tn-portada">
 <div class="tn-intro wrap">
   <p class="migas"><a href="/ingenieria">Ingeniería</a> › TN4D</p>
   <div class="eyebrow">Plataforma de control de obra · 4D · Terreno · AWP</div>
   <h1>TN4D: el modelo, el programa y la obra en un solo lugar</h1>
   <p class="mute">El modelo BIM por áreas unido al cronograma de MS Project o Primavera. Simula la secuencia constructiva, registra avance, incidencias y fotos desde el celular, incluso sin señal, y compara lo planificado con lo real por paquete de trabajo.</p>
+  <div class="tn-portada-botones"><a class="btn primary" href="/ingenieria/tn4d#demo">Probar la demostración</a><a class="btn" href="/ingenieria/tn4d#acceso">Ingresar a TN4D</a></div>
+</div>
 </div>
 <header class="top glass">
   <nav aria-label="Secciones"><a href="/ingenieria/tn4d#demo">Demostración</a><a href="/ingenieria/tn4d#incluye">Qué incluye</a><a href="/ingenieria/tn4d#flujo">Con Revit</a><a href="/ingenieria/tn4d#acceso">Acceso</a></nav>
