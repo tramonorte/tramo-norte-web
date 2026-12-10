@@ -61,6 +61,8 @@ p{margin:.5em 0;text-wrap:pretty}
 .franja{padding:56px max(4vw,16px) 0}
 .franja .in{max-width:var(--lienzo);margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:32px;align-items:start}
 .franja h2{font-size:clamp(26px,calc(var(--u)*36),42px)}
+.franja .in.in1{display:block}
+#fPala{display:block;width:100%;height:calc(min(84vh,860px) + 170px);border:0;background:transparent}
 .cmp{width:100%;border-collapse:collapse;font-size:15px}
 .cmp th,.cmp td{padding:12px 10px;text-align:left;border-bottom:1px solid rgba(127,127,127,.2);vertical-align:top}
 .cmp th{font-size:13px;color:var(--mute);font-weight:600}
@@ -203,6 +205,12 @@ kbd{font:600 13px var(--f);padding:3px 8px;border-radius:7px;background:rgba(127
   </div>
 </section>
 
+<section class="franja" id="pala3d">
+  <div class="in in1">
+    <iframe id="fPala" src="/ingenieria/pala.html" title="Pala P&amp;H 4100XPC en 3D, cambio de bastidor paso a paso" loading="lazy"></iframe>
+  </div>
+</section>
+
 <footer class="tn-pie"><div class="tn-pie-caja">
   <div class="tn-pie-c">
     <p>Av. Argentina N 2214, Antofagasta</p>
@@ -282,6 +290,7 @@ kbd{font:600 13px var(--f);padding:3px 8px;border-radius:7px;background:rgba(127
 document.getElementById('tnTema').onclick=()=>{const r=document.documentElement;r.dataset.tema=r.dataset.tema==='oscuro'?'claro':'oscuro';try{localStorage.setItem('tema',r.dataset.tema)}catch(e){}};
 const c=document.getElementById('tnCab'),b=document.getElementById('tnMenu');
 const f=()=>c.classList.toggle('tn-bajo',scrollY>24);f();addEventListener('scroll',f,{passive:true});
+{const fp=document.getElementById('fPala');fp.addEventListener('load',()=>{try{const d=fp.contentDocument,ajusta=()=>{fp.style.height=d.documentElement.scrollHeight+'px'};new ResizeObserver(ajusta).observe(d.body);ajusta()}catch(e){}});}
 b.onclick=()=>{const o=c.classList.toggle('tn-abierta');b.setAttribute('aria-expanded',o);b.setAttribute('aria-label',o?'Cerrar menú':'Abrir menú')};
 }
 </script>
