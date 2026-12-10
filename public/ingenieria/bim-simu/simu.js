@@ -1,0 +1,462 @@
+// BIM-SIMU: recorrido libre en primera persona (a pie, camioneta, dron) por una faena minera
+// con la pala P&H 4100XPC (../models/pala.gltf.json) y el pipe rack (../rack.js).
+// Herramientas: identificar, medir, ocultar, aislar, rayos X, compartir vista y guardar sesión.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { buildRack, DISC } from '../rack.js';
+
+const $ = id => document.getElementById(id);
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const tactil = matchMedia('(pointer:coarse)').matches;
+const chico = matchMedia('(max-width:760px)').matches;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fmt = (x, d = 2) => x.toLocaleString('es-CL', { minimumFractionDigits: d, maximumFractionDigits: d });
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ---------- distribución de la faena (metros) ----------
+const PISO = 148;                 // radio útil del fondo del rajo
+const PALA_POS = V(-34, 0, -8), PALA_ROT = .55;
+const RACK_POS = V(44, 0, -22);
+const INICIO = { pos: V(2, 0, 62), yaw: 0, pitch: -.03 };
+const ALTURA = { pie: 1.7, auto: 2.3 };
+const NOMBRE_MODO = { pie: 'A pie', auto: 'Camioneta', dron: 'Dron' };
+
+let toastT;
+function aviso(t, ms = 3600) { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toastT); if (ms) toastT = setTimeout(() => e.hidden = true, ms); }
+
+export function iniciar({ usuario, guardar }) {
+  const box = $('mundo');
+  const gl = (() => { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); })();
+  if (!gl) { aviso('Este navegador no tiene el 3D (WebGL) activo. Prueba con Chrome, Edge o Safari actualizados.', 0); return; }
+
+  // ---------- escena ----------
+  const renderer = new THREE.WebGLRenderer({ antialias: !tactil, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, tactil ? 1.5 : 1.75));
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = !tactil; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  box.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xc9d6e2);
+  scene.fog = new THREE.Fog(0xd6ccbb, 180, 900);
+  const camera = new THREE.PerspectiveCamera(chico ? 70 : 62, 1, .1, 3000);
+  camera.rotation.order = 'YXZ';
+
+  scene.add(new THREE.HemisphereLight(0xdfe8f2, 0x8a7a64, 1.1));
+  const sol = new THREE.DirectionalLight(0xfff1dc, 2.6); sol.castShadow = true;
+  Object.assign(sol.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, near: 1, far: 300 });
+  sol.shadow.mapSize.set(2048, 2048); sol.shadow.bias = -.0005; sol.shadow.normalBias = .05;
+  scene.add(sol, sol.target);
+  const SOL_DIR = V(60, 110, 40);
+
+  const tex = new THREE.TextureLoader();
+  tex.load('../env/mina.jpg', t => {
+    t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; scene.background = t;
+    const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; scene.environmentIntensity = .7; pm.dispose();
+  });
+  const matTierra = (rx, ry, col = 0xe2d6c0) => {
+    const m = new THREE.MeshStandardMaterial({ color: col, roughness: 1, metalness: 0, envMapIntensity: .25 });
+    tex.load('../env/tierra.jpg', t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; m.map = t; m.needsUpdate = true; });
+    return m;
+  };
+  const suelos = []; // superficies que también se pueden medir
+  const fondo = new THREE.Mesh(new THREE.CircleGeometry(PISO + 6, 96).rotateX(-Math.PI / 2), matTierra(46, 46));
+  fondo.receiveShadow = true; fondo.userData.suelo = 'Fondo del rajo'; scene.add(fondo); suelos.push(fondo);
+  // bancos del rajo: 7 bancos de 12 m de alto con bermas de 10 m
+  const perfil = [new THREE.Vector2(PISO + 6, 0)]; { let r = PISO + 6, y = 0; for (let i = 0; i < 7; i++) { r += 6; y += 12; perfil.push(new THREE.Vector2(r, y)); r += 10; perfil.push(new THREE.Vector2(r, y)); } perfil.push(new THREE.Vector2(r + 900, y)); }
+  const bancos = new THREE.Mesh(new THREE.LatheGeometry(perfil, 180), matTierra(90, 12, 0xd9cbb2));
+  bancos.material.side = THREE.DoubleSide; bancos.receiveShadow = true; bancos.userData.suelo = 'Talud del rajo'; scene.add(bancos); suelos.push(bancos);
+  // camino de acarreo con pretiles
+  const camino = new THREE.Mesh(new THREE.PlaneGeometry(14, PISO * 2 + 8).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x9a8d7a, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }));
+  camino.position.set(4, .02, 0); camino.receiveShadow = true; camino.userData.suelo = 'Camino de acarreo'; scene.add(camino); suelos.push(camino);
+  const matPretil = matTierra(1, 30, 0xc9b99f);
+  for (const x of [-3.6, 11.6]) for (const [z0, z1] of [[-PISO, -30], [16, PISO]]) {
+    const L = z1 - z0, g = new THREE.CylinderGeometry(.9, .9, L, 3, 1).rotateX(Math.PI / 2).rotateZ(Math.PI / 2);
+    const m = new THREE.Mesh(g, matPretil); m.scale.y = .8; m.position.set(x, .15, (z0 + z1) / 2); m.castShadow = m.receiveShadow = true; scene.add(m);
+  }
+  // acopios de material
+  const acopios = [[-95, 70, 15, 8], [-110, 25, 11, 6], [95, 65, 13, 7], [-60, -100, 16, 9], [100, -85, 12, 6]];
+  for (const [x, z, rr, h] of acopios) { const m = new THREE.Mesh(new THREE.ConeGeometry(rr, h, 28, 1), matTierra(4, 2, 0xb9a88f)); m.position.set(x, h / 2 - .05, z); m.castShadow = m.receiveShadow = true; m.userData.suelo = 'Acopio de material'; scene.add(m); suelos.push(m); }
+  // personas como referencia de escala
+  const persona = (x, z, ry, chaleco) => {
+    const g = new THREE.Group(), mt = c => new THREE.MeshStandardMaterial({ color: c, roughness: .8 });
+    const pierna = new THREE.CapsuleGeometry(.085, .72, 4, 8);
+    for (const s of [-1, 1]) { const p = new THREE.Mesh(pierna, mt(0x3b4652)); p.position.set(s * .11, .45, 0); g.add(p); }
+    const tor = new THREE.Mesh(new THREE.CapsuleGeometry(.2, .42, 4, 10), mt(chaleco)); tor.position.y = 1.18; tor.scale.z = .7; g.add(tor);
+    for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.CapsuleGeometry(.06, .5, 4, 8), mt(chaleco)); b.position.set(s * .27, 1.12, 0); b.rotation.z = s * .08; g.add(b); }
+    const cab = new THREE.Mesh(new THREE.SphereGeometry(.11, 14, 10), mt(0xc89b7b)); cab.position.y = 1.6; g.add(cab);
+    const casco = new THREE.Mesh(new THREE.SphereGeometry(.135, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), mt(0xf4f4f2)); casco.position.y = 1.63; g.add(casco);
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+  };
+
+  // ---------- piezas (todo lo que se puede identificar, medir, ocultar y aislar) ----------
+  const piezas = [];
+  const conjuntos = {}; // pala / rack: { caja, centro, nombre }
+  // pipe rack
+  {
+    const { group, meshes } = buildRack();
+    const b = new THREE.Box3().setFromObject(group), c = b.getCenter(V());
+    group.position.set(RACK_POS.x - c.x, -b.min.y, RACK_POS.z - c.z); group.updateMatrixWorld(true); scene.add(group);
+    for (const m of meshes) { m.userData.grupo = 'rack'; m.userData.base = m.material.color.clone(); piezas.push(m); }
+    const caja = new THREE.Box3().setFromObject(group);
+    conjuntos.rack = { caja, nombre: 'Pipe rack y sala de bombas' };
+    persona(caja.max.x + 3, caja.max.z - 4, -1.2, 0xff7a1a); persona(caja.min.x - 2, caja.min.z + 6, .6, 0xc8e62c);
+  }
+  // pala: se carga aparte (16 MB)
+  const PAL = [
+    [/GANCHO|CADENA|Pulley Hook|Pulley_Hook/i, 0xe0701f, .5, .3], [/DURMIENTE/i, 0x8a6a48, .85, 0],
+    [/SISTEMA DE LEVANTE|SISTEMA CILINDRO|POLIN|CILINDRO HIDRAULICO|\|CILINDRO$/i, 0xb8bec6, .3, .8], [/BASTIDOR|CARBODY/i, 0x2a2c30, .6, .35],
+    [/TRASM|TRANSMISION|PROPULS|MOTOR|FRENO|VENTILADOR|ACOPLAMIENTO|SOPORTE|CABINA ALTO/i, 0x34373c, .5, .45], [/RUEDA/i, 0x26282b, .55, .45],
+    [/TORN|tornillo|PERNO|SUPERNUT|TENSOR|NIVEL|PASADOR|LAINAS|COLLARIN|BLOQUE|RETEN|TAPA|CAPSULA|BARRA/i, 0x9aa1aa, .35, .8],
+    [/\|Mat\.001/, 0xe58b1c, .5, .2], [/\|Mat\.00[2-8]/, 0x4a4f57, .55, .35], [/\|col_mater/, 0xc9cdd2, .6, .1],
+    [/yellow-paint|4100xpcblue/, 0xf2d20f, .45, .1], [/black-metal|cables/, 0x1e2023, .55, .35],
+    [/grey-metal|interior|LCD|chairs/, 0x3c3f44, .6, .3], [/red/, 0xc8262b, .45, .2], [/mirror/, 0xb9c0c8, .2, .9]
+  ];
+  const limpia = n => {
+    let s = String(n || '').replace(/[_\s]+/g, ' ').replace(/\[[^\]]*\]?/g, '').replace(/\s*#?\d+$/, '').trim();
+    const w = s.split(' '), h = w.length >> 1; if (w.length > 2 && w.slice(0, h).join(' ').toLowerCase() === w.slice(h).join(' ').toLowerCase().replace(/\s*\d+$/, '')) s = w.slice(0, h).join(' ');
+    if (/^modelos? gen/i.test(s)) s = 'Zapatas'; else if (/^(box|object|cube|cylinder|line|tube|tire|mesh|plane|sphere|shape|surub|grilaj|grila)/i.test(s) || !s) s = 'Componente de la pala';
+    return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+  };
+  function toGLB(json, bin) {
+    const js = new TextEncoder().encode(JSON.stringify(json)), jl = js.length + (4 - js.length % 4) % 4, bl = bin.length + (4 - bin.length % 4) % 4, total = 28 + jl + bl;
+    const out = new Uint8Array(total), dv = new DataView(out.buffer);
+    dv.setUint32(0, 0x46546C67, true); dv.setUint32(4, 2, true); dv.setUint32(8, total, true);
+    dv.setUint32(12, jl, true); dv.setUint32(16, 0x4E4F534A, true); out.set(js, 20); out.fill(32, 20 + js.length, 20 + jl);
+    dv.setUint32(20 + jl, bl, true); dv.setUint32(24 + jl, 0x004E4942, true); out.set(bin, 28 + jl);
+    return out.buffer;
+  }
+  let palaLista = false, pendiente = null;
+  async function cargarPala() {
+    const prog = $('prog'); prog.hidden = false; prog.textContent = 'Cargando la pala…';
+    try {
+      const r = await fetch('../models/pala.gltf.json'), total = +r.headers.get('content-length') || 0, rd = r.body.getReader(), trozos = []; let n = 0;
+      for (;;) { const { done, value } = await rd.read(); if (done) break; trozos.push(value); n += value.length; prog.textContent = `Cargando la pala ${total ? Math.round(n / total * 100) + ' %' : (n / 1048576).toFixed(1) + ' MB'}`; }
+      const j = JSON.parse(await new Blob(trozos).text()), uri = j.buffers[0].uri; delete j.buffers[0].uri;
+      const bin = Uint8Array.from(atob(uri.slice(uri.indexOf(',') + 1)), c => c.charCodeAt(0));
+      prog.textContent = 'Armando la pala…'; await new Promise(r => setTimeout(r, 20));
+      const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+      const g = await new Promise((res, rej) => loader.parse(toGLB(j, bin), '', res, rej));
+      let vis = {}; try { vis = await (await fetch('../models/vis.json')).json(); } catch (e) { }
+      const oculto0 = new Set(); g.parser.associations.forEach((v, o) => { if (v && v.nodes !== undefined && vis[v.nodes] && o.isObject3D && vis[v.nodes].some(iv => 0 >= iv[0] && 0 < iv[1])) oculto0.add(o); });
+      const gs = g.scene;
+      if (g.animations?.length) { const mx = new THREE.AnimationMixer(gs); g.animations.forEach(c => mx.clipAction(c).play()); mx.setTime(0); }
+      oculto0.forEach(o => o.visible = false);
+      const mallas = [];
+      gs.traverse(o => {
+        if (!o.isMesh) return;
+        let q = o; while (q && q !== gs) { if (!q.visible) return; q = q.parent; }
+        const om = Array.isArray(o.material) ? o.material[0] : o.material, mn = om?.name || '';
+        const lab = (() => { let q = o; while (q && q !== gs) { if (q.name && !/^Scene/.test(q.name)) return q.name; q = q.parent; } return ''; })();
+        const raw = lab.replace(/_/g, ' ') + '|' + mn;
+        let [col, ro, me] = [0x1f2124, .55, .35]; for (const [re, c, r2, m2] of PAL) if (re.test(raw)) { col = c; ro = r2; me = m2; break; }
+        const vidrio = /glass/.test(mn);
+        o.material = new THREE.MeshStandardMaterial({ color: vidrio ? 0x9db8c8 : col, roughness: vidrio ? .1 : ro, metalness: vidrio ? .1 : me, transparent: vidrio, opacity: vidrio ? .4 : 1, side: THREE.DoubleSide });
+        o.userData = { grupo: 'pala', label: limpia(lab), base: o.material.color.clone(), vidrio };
+        o.castShadow = o.receiveShadow = !vidrio; mallas.push(o);
+      });
+      const wrap = new THREE.Group(); wrap.add(gs); wrap.updateMatrixWorld(true);
+      // fuera el suelo original del modelo; centra la pala sobre el piso
+      const partes = [];
+      for (const m of mallas) { const b = new THREE.Box3().setFromObject(m), s = b.getSize(V()); if (Math.max(s.x, s.y, s.z) > 100) m.visible = false; else partes.push([m, b]); }
+      const cs = partes.map(p => p[1].getCenter(V())), med = V(...['x', 'y', 'z'].map(a => cs.map(c => c[a]).sort((p, q) => p - q)[cs.length >> 1]));
+      const foco = new THREE.Box3(); partes.forEach((p, i) => { if (cs[i].distanceTo(med) < 25) foco.union(p[1]); });
+      const c = foco.getCenter(V()); gs.position.set(-c.x, -foco.min.y, -c.z);
+      wrap.position.copy(PALA_POS); wrap.rotation.y = PALA_ROT; scene.add(wrap); wrap.updateMatrixWorld(true);
+      // piezas sueltas lejos de la pala (aparejos de la maniobra: cadenas, gatas) quedan fuera del recorrido
+      partes.forEach(([m], i) => { if (cs[i].distanceTo(med) < 25) piezas.push(m); else m.visible = false; });
+      const caja = new THREE.Box3(); partes.forEach((p, i) => { if (cs[i].distanceTo(med) < 25) caja.expandByObject(p[0]); });
+      conjuntos.pala = { caja, nombre: 'Pala P&H 4100XPC' };
+      persona(caja.max.x + 2.5, caja.max.z + 1, 2.4, 0xff7a1a);
+      palaLista = true; prog.hidden = true; rehacerSolidos(); armarEtiquetas();
+      if (pendiente) { aplicarVis(pendiente); pendiente = null; }
+      if (rayosX) ponerRayos(true);
+    } catch (e) { console.error(e); prog.textContent = 'No se pudo cargar la pala. Recarga la página para reintentar.'; }
+  }
+
+  // ---------- colisiones (cajas de las piezas a la altura de una persona) ----------
+  let solidos = new Float32Array(0);
+  function rehacerSolidos() {
+    const arr = [], b = new THREE.Box3();
+    for (const m of piezas) {
+      if (!m.visible || m.userData.vidrio) continue; b.setFromObject(m);
+      if (b.max.y < .35 || b.min.y > 2.6) continue;
+      const s = b.getSize(V()); if (Math.min(s.x, s.z) < .03 && Math.max(s.x, s.z) < .3) continue;
+      arr.push(b.min.x, b.min.z, b.max.x, b.max.z);
+    }
+    solidos = new Float32Array(arr);
+  }
+  const choca = (x, z, rad) => { const s = solidos; for (let i = 0; i < s.length; i += 4) if (x > s[i] - rad && x < s[i + 2] + rad && z > s[i + 1] - rad && z < s[i + 3] + rad) return true; return false; };
+
+  // ---------- jugador ----------
+  const P = { pos: INICIO.pos.clone(), yaw: INICIO.yaw, pitch: INICIO.pitch, modo: 'pie', vel: 0, vy: 0 };
+  let viaje = null; // transición suave al usar "Ir a"
+  const teclas = new Set(), joy = { x: 0, y: 0 }, alt = { v: 0 };
+  function ponerModo(m, silencio) {
+    if (m === P.modo) return;
+    if (m === 'dron') P.pos.y = Math.max(P.pos.y, ALTURA[P.modo] || 1.7) + 6;
+    else { P.pos.y = 0; if (Math.hypot(P.pos.x, P.pos.z) > PISO) P.pos.setLength(PISO - 2).setY(0); }
+    P.modo = m; P.vel = 0;
+    document.querySelectorAll('#modos button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m));
+    $('alt').hidden = m !== 'dron';
+    if (!silencio) aviso({ pie: 'A pie: camina con W A S D o el joystick.', auto: 'Camioneta: W acelera, S frena, A y D giran.', dron: 'Dron: E sube y Q baja (▲ ▼ en pantalla).' }[m], 2600);
+  }
+  $('modos').onclick = e => { const b = e.target.closest('button'); if (b) ponerModo(b.dataset.m); };
+
+  const adelante = () => V(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)), derecha = () => V(Math.cos(P.yaw), 0, -Math.sin(P.yaw));
+  function mover(dx, dz, rad) {
+    const x = P.pos.x, z = P.pos.z, dentro = choca(x, z, rad);
+    const ok = (a, b) => Math.hypot(a, b) < PISO && (dentro || !choca(a, b, rad));
+    if (ok(x + dx, z + dz)) { P.pos.x += dx; P.pos.z += dz; return true; }
+    if (ok(x + dx, z)) { P.pos.x += dx; return false; }
+    if (ok(x, z + dz)) { P.pos.z += dz; return false; }
+    return false;
+  }
+  const tecla = (...k) => k.some(x => teclas.has(x)) ? 1 : 0;
+  function paso(dt) {
+    if (viaje) {
+      viaje.k = Math.min(1, viaje.k + dt / (reduce ? .01 : 1.3)); const e = viaje.k < .5 ? 4 * viaje.k ** 3 : 1 - (-2 * viaje.k + 2) ** 3 / 2;
+      P.pos.lerpVectors(viaje.p0, viaje.p1, e); P.yaw = viaje.y0 + (viaje.y1 - viaje.y0) * e; P.pitch = viaje.t0 + (viaje.t1 - viaje.t0) * e;
+      if (viaje.k >= 1) viaje = null; return;
+    }
+    const f = tecla('KeyW', 'ArrowUp') - tecla('KeyS', 'ArrowDown') - joy.y, s = tecla('KeyD', 'ArrowRight') - tecla('KeyA', 'ArrowLeft') + joy.x;
+    const rapido = teclas.has('ShiftLeft') || teclas.has('ShiftRight');
+    if (P.modo === 'pie') {
+      const v = adelante().multiplyScalar(f).add(derecha().multiplyScalar(s)); if (v.length() > 1) v.normalize();
+      const sp = rapido ? 5.2 : 2.4; mover(v.x * sp * dt, v.z * sp * dt, .35); P.vel = v.length() * sp;
+    } else if (P.modo === 'auto') {
+      const max = rapido ? 22 : 13;
+      if (f) P.vel += f * (f * P.vel < 0 ? 14 : 5) * dt; else P.vel -= Math.sign(P.vel) * Math.min(Math.abs(P.vel), 4 * dt);
+      P.vel = Math.max(-5, Math.min(max, P.vel));
+      P.yaw -= s * 1.1 * dt * Math.min(1, Math.abs(P.vel) / 4) * Math.sign(P.vel || 1);
+      const a = adelante(); if (!mover(a.x * P.vel * dt, a.z * P.vel * dt, 1.3) && Math.abs(P.vel) > 2) { P.vel *= .3; }
+    } else {
+      const v = adelante().multiplyScalar(f).add(derecha().multiplyScalar(s)); if (v.length() > 1) v.normalize();
+      const sp = rapido ? 32 : 12, up = tecla('KeyE', 'Space') - tecla('KeyQ', 'KeyC') + alt.v;
+      P.pos.addScaledVector(v, sp * dt); P.pos.y = Math.max(.8, Math.min(260, P.pos.y + up * (rapido ? 16 : 7) * dt));
+      const R = Math.hypot(P.pos.x, P.pos.z); if (R > 900) { P.pos.x *= 900 / R; P.pos.z *= 900 / R; }
+      if (R > PISO) { const t = terrenoEn(R); if (P.pos.y < t + 1) P.pos.y = t + 1; }
+      P.vel = v.length() * sp;
+    }
+  }
+  function terrenoEn(R) { let y = 0; for (let i = 1; i < perfil.length; i++) { const a = perfil[i - 1], b = perfil[i]; if (R >= a.x && R <= b.x) return b.x === a.x ? b.y : a.y + (b.y - a.y) * (R - a.x) / (b.x - a.x); if (R > b.x) y = b.y; } return y; }
+  function camara() {
+    const h = P.modo === 'dron' ? 0 : ALTURA[P.modo];
+    camera.position.set(P.pos.x, P.pos.y + h, P.pos.z);
+    camera.rotation.set(P.pitch, P.yaw, 0);
+    sol.position.copy(P.pos).add(SOL_DIR); sol.target.position.copy(P.pos);
+  }
+
+  // ---------- teclado, mirar y tocar ----------
+  addEventListener('keydown', e => {
+    if (e.target.closest && e.target.closest('input,textarea')) return;
+    if (!$('dAyuda').hidden || !$('dComp').hidden) { if (e.key === 'Escape') { $('dAyuda').hidden = true; $('dComp').hidden = true; } return; }
+    if (['Digit1', 'Digit2', 'Digit3'].includes(e.code)) ponerModo(['pie', 'auto', 'dron'][+e.code.slice(5) - 1]);
+    if (/^(Key[WASDEQC]|Arrow|Space|Shift)/.test(e.code)) { teclas.add(e.code); if (/^Arrow|Space/.test(e.code)) e.preventDefault(); }
+  });
+  addEventListener('keyup', e => teclas.delete(e.code));
+  addEventListener('blur', () => teclas.clear());
+  let mira = null;
+  const cv = renderer.domElement;
+  cv.addEventListener('pointerdown', e => { if (mira) return; mira = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now() }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => {
+    if (!mira || e.pointerId !== mira.id) return;
+    const k = tactil ? .0058 : .0042; P.yaw += (e.clientX - mira.x) * k; P.pitch += (e.clientY - mira.y) * k;
+    P.pitch = Math.max(-1.5, Math.min(1.5, P.pitch)); mira.x = e.clientX; mira.y = e.clientY; viaje = null;
+  });
+  const soltar = e => {
+    if (!mira || e.pointerId !== mira.id) return;
+    const clic = Math.hypot(e.clientX - mira.x0, e.clientY - mira.y0) < 7 && performance.now() - mira.t < 450; mira = null;
+    if (clic && e.type === 'pointerup') accion(e.clientX, e.clientY);
+  };
+  cv.addEventListener('pointerup', soltar); cv.addEventListener('pointercancel', soltar);
+  cv.addEventListener('wheel', e => { e.preventDefault(); const a = adelante(); const d = -Math.sign(e.deltaY) * (P.modo === 'dron' ? 4 : 1.2); if (P.modo === 'dron') P.pos.addScaledVector(a, d); else mover(a.x * d, a.z * d, .35); }, { passive: false });
+  // joystick táctil
+  { const j = $('joy'), bola = j.querySelector('i'); let id = null;
+    const pos = e => { const r = j.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } joy.x = x; joy.y = y; bola.style.transform = `translate(${x * R * .62}px,${y * R * .62}px)`; };
+    j.addEventListener('pointerdown', e => { id = e.pointerId; j.setPointerCapture(id); pos(e); viaje = null; });
+    j.addEventListener('pointermove', e => { if (e.pointerId === id) pos(e); });
+    const fin = e => { if (e.pointerId !== id) return; id = null; joy.x = joy.y = 0; bola.style.transform = ''; };
+    j.addEventListener('pointerup', fin); j.addEventListener('pointercancel', fin);
+    for (const [b, v] of [['bSube', 1], ['bBaja', -1]]) { const el = $(b); el.addEventListener('pointerdown', () => alt.v = v); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(ev, () => alt.v = 0); }
+  }
+
+  // ---------- herramientas ----------
+  let herr = 'nav', sel = [], rayosX = false;
+  const ocultas = new Set(); let aislado = null; // ids de piezas
+  const medidas = []; let puntoA = null;
+  const grupoMed = new THREE.Group(); scene.add(grupoMed);
+  const AMB = 0xffb020, matPunto = new THREE.MeshBasicMaterial({ color: AMB, depthTest: false }), geoPunto = new THREE.SphereGeometry(.12, 16, 12);
+  document.querySelector('.herr').addEventListener('click', e => {
+    const b = e.target.closest('[data-h]'); if (!b) return; herr = b.dataset.h; puntoA = null; limpiarPuntoA();
+    document.querySelectorAll('[data-h]').forEach(x => x.setAttribute('aria-pressed', x === b));
+    $('simu').className = 'h-' + herr;
+    aviso({ nav: 'Toca una pieza para ver su nombre y medidas.', medir: 'Toca dos puntos para medir la distancia entre ellos.', ocultar: 'Toca una pieza para ocultarla. "Mostrar todo" las recupera.', aislar: 'Toca una pieza para dejarla sola en la escena.' }[herr], 2600);
+  });
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  function tocar(x, y) {
+    const r = cv.getBoundingClientRect(); ndc.set((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, camera);
+    const lista = piezas.filter(m => m.visible && (rayosX ? true : !m.userData.vidrio)).concat(suelos);
+    return ray.intersectObjects(lista, false)[0] || null;
+  }
+  const conjuntoDe = m => m.userData.grupo === 'rack' ? m.userData.el.meshes : [m];
+  function marcar(ms) {
+    for (const m of sel) m.material.emissive?.setHex(0);
+    sel = ms || []; for (const m of sel) m.material.emissive?.setHex(0x6b4300);
+  }
+  function infoPieza(m) {
+    const b = new THREE.Box3(); conjuntoDe(m).forEach(x => b.expandByObject(x)); const s = b.getSize(V()), d = camera.position.distanceTo(b.getCenter(V()));
+    const k = m.userData.grupo === 'rack' ? `Pipe rack · ${DISC[m.userData.disc]?.name || ''}` : 'Pala P&H 4100XPC';
+    mostrarInfo(k, m.userData.label || 'Pieza', `${fmt(Math.max(s.x, s.z))} × ${fmt(Math.min(s.x, s.z))} × ${fmt(s.y)} m (largo × ancho × alto) · a ${fmt(d, 0)} m de ti`);
+  }
+  function mostrarInfo(k, t, p) { $('infoK').textContent = k; $('infoT').textContent = t; $('infoP').textContent = p; $('info').hidden = false; }
+  function accion(x, y) {
+    const hit = tocar(x, y);
+    if (herr === 'medir') { if (hit) punto(hit.point.clone()); return; }
+    if (!hit) { marcar([]); $('info').hidden = true; return; }
+    const m = hit.object;
+    if (m.userData.suelo) { marcar([]); if (herr === 'nav') mostrarInfo('Terreno', m.userData.suelo, `Cota ${fmt(hit.point.y, 1)} m · a ${fmt(hit.distance, 0)} m de ti`); return; }
+    if (herr === 'nav') { marcar(conjuntoDe(m)); infoPieza(m); }
+    else if (herr === 'ocultar') { conjuntoDe(m).forEach(x => { x.visible = false; ocultas.add(piezas.indexOf(x)); }); marcar([]); rehacerSolidos(); mostrarInfo('Pieza oculta', m.userData.label || 'Pieza', `${ocultas.size} oculta(s). "Mostrar todo" las recupera.`); }
+    else if (herr === 'aislar') { aislar(conjuntoDe(m).map(x => piezas.indexOf(x))); mostrarInfo('Pieza aislada', m.userData.label || 'Pieza', '"Mostrar todo" devuelve el resto del modelo.'); }
+  }
+  function aislar(ids) { aislado = new Set(ids); ocultas.clear(); piezas.forEach((m, i) => m.visible = aislado.has(i)); marcar([]); rehacerSolidos(); }
+  function mostrarTodo() { aislado = null; ocultas.clear(); piezas.forEach(m => m.visible = true); marcar([]); rehacerSolidos(); }
+  $('bTodo').onclick = () => { mostrarTodo(); $('info').hidden = true; aviso('Se muestran todas las piezas.', 1800); };
+  function ponerRayos(on) {
+    rayosX = on; $('bRayos').setAttribute('aria-pressed', on);
+    for (const m of piezas) { const mt = m.material; if (m.userData.vidrio) continue; mt.transparent = on; mt.opacity = on ? .22 : 1; mt.depthWrite = !on; mt.needsUpdate = true; }
+  }
+  $('bRayos').onclick = () => ponerRayos(!rayosX);
+  // medición
+  let marcaA = null;
+  function limpiarPuntoA() { if (marcaA) { grupoMed.remove(marcaA); marcaA = null; } }
+  function punto(p) {
+    if (!puntoA) { puntoA = p; marcaA = new THREE.Mesh(geoPunto, matPunto); marcaA.position.copy(p); marcaA.renderOrder = 10; grupoMed.add(marcaA); mostrarInfo('Medir', 'Primer punto marcado', 'Toca el segundo punto.'); return; }
+    limpiarPuntoA(); nuevaMedida(puntoA, p); puntoA = null;
+  }
+  function nuevaMedida(a, b) {
+    const g = new THREE.Group();
+    const lin = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), new THREE.LineBasicMaterial({ color: AMB, depthTest: false })); lin.renderOrder = 10; g.add(lin);
+    for (const p of [a, b]) { const s = new THREE.Mesh(geoPunto, matPunto); s.position.copy(p); s.renderOrder = 10; g.add(s); }
+    grupoMed.add(g);
+    const el = document.createElement('div'); el.className = 'med'; $('etis').appendChild(el);
+    const d = a.distanceTo(b), hz = Math.hypot(b.x - a.x, b.z - a.z), dv = b.y - a.y; el.textContent = fmt(d) + ' m';
+    medidas.push({ a, b, g, el, mid: a.clone().lerp(b, .5) });
+    mostrarInfo('Medida ' + medidas.length, fmt(d) + ' m', `Horizontal ${fmt(hz)} m · desnivel ${dv >= 0 ? '+' : '−'}${fmt(Math.abs(dv))} m`);
+  }
+  function borrarMedidas() { for (const m of medidas) { grupoMed.remove(m.g); m.el.remove(); } medidas.length = 0; limpiarPuntoA(); puntoA = null; }
+  $('bBorrar').onclick = () => { borrarMedidas(); $('info').hidden = true; };
+
+  // ---------- etiquetas de los equipos ----------
+  let etiquetas = [];
+  function armarEtiquetas() {
+    etiquetas.forEach(e => e.el.remove());
+    etiquetas = Object.values(conjuntos).map(c => { const el = document.createElement('div'); el.className = 'eti glass'; $('etis').appendChild(el); const p = c.caja.getCenter(V()); p.y = c.caja.max.y + 2; return { el, p, c }; });
+  }
+  armarEtiquetas();
+  const tmp = V();
+  function proyectar(p, el, extra) {
+    tmp.copy(p).project(camera);
+    if (tmp.z > 1 || tmp.x < -1.2 || tmp.x > 1.2 || tmp.y < -1.2 || tmp.y > 1.2) { el.style.display = 'none'; return; }
+    const py = (1 - tmp.y) / 2 * box.clientHeight; if (py < 84) { el.style.display = 'none'; return; }
+    el.style.display = ''; el.style.left = (tmp.x + 1) / 2 * box.clientWidth + 'px'; el.style.top = (1 - tmp.y) / 2 * box.clientHeight + 'px';
+    if (extra) el.innerHTML = extra;
+  }
+
+  // ---------- ir a ----------
+  function irA(q) {
+    let p1, y1, t1;
+    if (q === 'general') { ponerModo('dron', true); p1 = V(0, 85, 150); y1 = 0; t1 = -.5; }
+    else {
+      const c = conjuntos[q]; if (!c) { aviso('La pala aún se está cargando.'); return; }
+      const ctr = c.caja.getCenter(V()), s = c.caja.getSize(V()), dist = Math.max(s.x, s.z) * .75 + 10;
+      const dir = V(0 - ctr.x, 0, 62 - ctr.z).normalize(); p1 = ctr.clone().addScaledVector(dir, dist); p1.y = P.modo === 'dron' ? Math.max(8, s.y * .7) : 0;
+      if (P.modo !== 'dron') { while (choca(p1.x, p1.z, .6) && dist < 200) p1.addScaledVector(dir, 2); }
+      const to = ctr.clone().sub(p1); y1 = Math.atan2(-to.x, -to.z); t1 = P.modo === 'dron' ? -.25 : .08;
+    }
+    let y0 = P.yaw; while (y1 - y0 > Math.PI) y0 += Math.PI * 2; while (y0 - y1 > Math.PI) y0 -= Math.PI * 2;
+    viaje = { p0: P.pos.clone(), p1, y0, y1, t0: P.pitch, t1, k: 0 };
+  }
+  $('irA').onclick = e => { const b = e.target.closest('button'); if (b) irA(b.dataset.ir); };
+
+  // ---------- mapa ----------
+  const mc = $('mapaC'), mx = mc.getContext('2d'); let mapaT = 0;
+  const ESC = 170;
+  function dibujarMapa() {
+    const W = mc.clientWidth, dpr = Math.min(devicePixelRatio, 2); if (mc.width !== W * dpr) { mc.width = mc.height = W * dpr; }
+    const k = W / (ESC * 2), X = x => (x + ESC) * k, Z = z => (z + ESC) * k;
+    mx.setTransform(dpr, 0, 0, dpr, 0, 0); mx.clearRect(0, 0, W, W);
+    mx.fillStyle = 'rgba(201,185,159,.55)'; mx.beginPath(); mx.arc(X(0), Z(0), PISO * k, 0, 7); mx.fill();
+    mx.fillStyle = 'rgba(120,108,92,.45)'; mx.fillRect(X(-3), Z(-PISO), 14 * k, PISO * 2 * k);
+    mx.fillStyle = 'rgba(160,140,115,.6)'; for (const [x, z, r] of acopios) { mx.beginPath(); mx.arc(X(x), Z(z), r * k, 0, 7); mx.fill(); }
+    for (const [q, col] of [['rack', '#c9a40f'], ['pala', '#1d1d1f']]) { const c = conjuntos[q]; if (!c) continue; mx.fillStyle = col; mx.fillRect(X(c.caja.min.x), Z(c.caja.min.z), (c.caja.max.x - c.caja.min.x) * k, (c.caja.max.z - c.caja.min.z) * k); }
+    mx.save(); mx.translate(X(P.pos.x), Z(P.pos.z)); mx.rotate(-P.yaw);
+    mx.fillStyle = 'rgba(255,176,32,.28)'; mx.beginPath(); mx.moveTo(0, 0); mx.arc(0, 0, 26, -Math.PI / 2 - .5, -Math.PI / 2 + .5); mx.fill();
+    mx.fillStyle = '#ffb020'; mx.strokeStyle = '#1d1d1f'; mx.lineWidth = 1.5; mx.beginPath(); mx.moveTo(0, -7); mx.lineTo(5, 5); mx.lineTo(0, 2.5); mx.lineTo(-5, 5); mx.closePath(); mx.fill(); mx.stroke(); mx.restore();
+  }
+  $('mapa').addEventListener('click', e => {
+    const r = mc.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * ESC * 2 - ESC, z = (e.clientY - r.top) / r.height * ESC * 2 - ESC;
+    const p1 = V(x, P.modo === 'dron' ? P.pos.y : 0, z); if (Math.hypot(x, z) > PISO - 2) p1.setY(0).setLength(PISO - 2).setY(P.modo === 'dron' ? P.pos.y : 0);
+    if (P.modo !== 'dron' && choca(p1.x, p1.z, .6)) { aviso('Ahí hay un equipo. Toca un punto libre o cambia a dron.'); return; }
+    viaje = { p0: P.pos.clone(), p1, y0: P.yaw, y1: P.yaw, t0: P.pitch, t1: P.pitch, k: 0 };
+  });
+
+  // ---------- compartir y guardar ----------
+  const r1 = x => Math.round(x * 10) / 10, r2 = x => Math.round(x * 100) / 100;
+  function estado() {
+    const e = { m: P.modo, p: [r1(P.pos.x), r1(P.pos.y), r1(P.pos.z)], y: r2(P.yaw), t: r2(P.pitch) };
+    if (aislado) e.i = [...aislado]; else if (ocultas.size) e.h = [...ocultas];
+    if (rayosX) e.x = 1;
+    if (medidas.length) e.d = medidas.map(m => [m.a.x, m.a.y, m.a.z, m.b.x, m.b.y, m.b.z].map(r2));
+    return e;
+  }
+  function aplicar(e) {
+    try {
+      if (e.m && NOMBRE_MODO[e.m]) ponerModo(e.m, true);
+      if (e.p) P.pos.set(+e.p[0] || 0, +e.p[1] || 0, +e.p[2] || 0); if (isFinite(e.y)) P.yaw = +e.y; if (isFinite(e.t)) P.pitch = +e.t;
+      borrarMedidas(); (e.d || []).slice(0, 50).forEach(d => nuevaMedida(V(+d[0], +d[1], +d[2]), V(+d[3], +d[4], +d[5])));
+      ponerRayos(!!e.x);
+      if ((e.i || e.h) && !palaLista) pendiente = { i: e.i, h: e.h };
+      aplicarVis(e); $('info').hidden = true;
+    } catch (err) { aviso('No se pudo abrir esa vista.'); }
+  }
+  function aplicarVis(e) {
+    if (Array.isArray(e.i)) aislar(e.i.map(Number).filter(i => piezas[i]));
+    else if (Array.isArray(e.h)) { mostrarTodo(); e.h.map(Number).forEach(i => { if (piezas[i]) { piezas[i].visible = false; ocultas.add(i); } }); rehacerSolidos(); }
+  }
+  const b64 = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const de64 = s => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
+  $('bCompartir').onclick = () => {
+    const url = location.origin + location.pathname + '#vista=' + b64(JSON.stringify(estado()));
+    $('iEnlace').value = url; $('dComp').hidden = false; $('iEnlace').select();
+  };
+  $('bCopiar').onclick = async () => { try { await navigator.clipboard.writeText($('iEnlace').value); aviso('Enlace copiado.', 1800); } catch (e) { $('iEnlace').select(); aviso('Selecciona el enlace y cópialo.', 2400); } };
+  $('bCerrarC').onclick = () => $('dComp').hidden = true;
+  $('bGuardar').onclick = async () => {
+    try { await guardar({ ...estado(), f: new Date().toISOString() }); usuario.datos = estado(); aviso('Sesión guardada. Podrás retomarla la próxima vez que entres.'); }
+    catch (e) { aviso('No se pudo guardar la sesión. Revisa tu conexión.'); }
+  };
+
+  // ---------- ayuda y arranque ----------
+  $('bAyuda').onclick = () => { $('dAyuda').hidden = false; $('bEmpezar').focus(); };
+  $('bEmpezar').onclick = () => { $('dAyuda').hidden = true; try { localStorage.setItem('bimsimu-ayuda', '1'); } catch (e) { } };
+  if (usuario.datos) { $('bRetomar').hidden = false; $('bRetomar').onclick = () => { aplicar(usuario.datos); $('dAyuda').hidden = true; aviso('Retomaste tu sesión guardada.'); }; }
+  let vista = null; const mh = location.hash.match(/vista=([\w-]+)/); if (mh) { try { vista = JSON.parse(de64(mh[1])); } catch (e) { } }
+  let vioAyuda = false; try { vioAyuda = !!localStorage.getItem('bimsimu-ayuda'); } catch (e) { }
+  if (vista) { aplicar(vista); aviso('Abriste una vista compartida.'); }
+  else if (!vioAyuda || usuario.datos) $('dAyuda').hidden = false;
+  ponerModo(P.modo, true); rehacerSolidos();
+
+  new ResizeObserver(() => { const w = box.clientWidth, h = box.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }).observe(box);
+  const reloj = new THREE.Clock(); let chipT = 0;
+  renderer.setAnimationLoop(() => {
+    const dt = Math.min(reloj.getDelta(), .1);
+    paso(dt); camara(); renderer.render(scene, camera);
+    for (const e of etiquetas) proyectar(e.p, e.el, `${esc(e.c.nombre)}<small>${fmt(camera.position.distanceTo(e.p), 0)} m</small>`);
+    for (const m of medidas) proyectar(m.mid, m.el);
+    chipT += dt; if (chipT > .15) { chipT = 0; $('vel').textContent = `${NOMBRE_MODO[P.modo]} · ${fmt(Math.abs(P.vel) * 3.6, 0)} km/h` + (P.modo === 'dron' ? ` · altura ${fmt(P.pos.y, 0)} m` : ''); }
+    mapaT += dt; if (mapaT > .1) { mapaT = 0; dibujarMapa(); }
+  });
+  cargarPala();
+}

@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script>(function(){var r=document.documentElement,t;try{t=localStorage.getItem('tema')}catch(e){}if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'oscuro':'claro';r.dataset.tema=t})()</script>
+<base href="/ingenieria/bim-simu/">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>BIM-SIMU — Tramo Norte</title>
+<meta name="claude:search" content="BIM-SIMU, simulador de faena minera en el navegador de Tramo Norte. Se crea una cuenta, se inicia sesión y se recorre en primera persona a pie, en camioneta o en dron una pala P&H 4100XPC y un pipe rack con sala de bombas dentro de un rajo, con herramientas para medir, ocultar, aislar y compartir la vista.">
+<meta name="description" content="Simulador BIM de faena minera en el navegador: recorrido a pie, en camioneta o en dron, con herramientas de medición. Sin instalar nada.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&family=Questrial&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="cabecera.css">
+<style>
+/* VOICE: sobrio y técnico, como la cabina de un equipo minero.
+   IDEA: un pase de acceso a faena: primero la credencial, después el rajo.
+   PICTURE: el trabajador de espaldas mirando la mina; al entrar, la mina en 3D a pantalla completa.
+   COLOUR and TYPE: blanco #f5f5f7, tinta #1d1d1f, vidrio esmerilado; ámbar de seguridad #ffb020 solo en mediciones; Century Gothic.
+   LAYOUT: acceso a sangre con tarjeta de vidrio; simulador sin bordes con paneles de vidrio en las esquinas. */
+:root{--f:"Century Gothic",CenturyGothic,"URW Gothic","URW Gothic L",AppleGothic,Poppins,Questrial,sans-serif;--ink:#1d1d1f;--mute:#6e6e73;--bg:#f5f5f7;--blue:#0071e3;--amb:#ffb020;
+--glass:rgba(255,255,255,.62);--shadow:0 10px 40px rgba(0,0,0,.14),0 1px 2px rgba(0,0,0,.06);--blur:saturate(180%) blur(22px);color-scheme:light}
+[data-tema=oscuro]{--ink:#eef1f4;--mute:#9aa4ae;--bg:#0e1013;--blue:#b9c6d2;--glass:rgba(40,47,54,.62);--shadow:0 10px 40px rgba(0,0,0,.5),0 1px 2px rgba(0,0,0,.3);color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 var(--f);-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3{font-weight:700;letter-spacing:-.02em;line-height:1.06;margin:0;text-wrap:balance}
+p{margin:.5em 0;text-wrap:pretty}
+[hidden]{display:none!important}
+.glass{background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--shadow),inset 0 1px 18px rgba(255,255,255,.28)}
+.btn{font:600 15px var(--f);min-height:44px;min-width:44px;padding:0 18px;border-radius:999px;border:0;background:transparent;color:var(--ink);cursor:pointer;display:inline-grid;place-items:center;grid-auto-flow:column;gap:8px;text-decoration:none;white-space:nowrap}
+.btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.btn:hover{background:rgba(127,127,127,.14)}
+.btn:focus-visible,input:focus-visible,.seg button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.btn.primary{background:#1d1d1f;color:#fff}.btn.primary:hover{background:#000}
+[data-tema=oscuro] .btn.primary{background:#e6ebf0;color:#0e1013}
+.seg{display:flex;gap:2px;padding:4px;border-radius:999px}
+.seg button{font:600 14px var(--f);min-height:38px;padding:0 14px;border:0;border-radius:999px;background:transparent;color:var(--ink);cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed=true]{background:#fff;color:#1d1d1f;box-shadow:0 2px 8px rgba(0,0,0,.14)}
+
+/* ---------- acceso ---------- */
+#acceso{min-height:100vh;min-height:100svh;position:relative;display:grid;align-items:center;padding:calc(var(--u)*120) max(4vw,16px) 48px;color:#fff;isolation:isolate}
+#acceso::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(14,16,19,.78),rgba(14,16,19,.35) 55%,rgba(14,16,19,.15)),url(/img/proyectos/simulacion-minera/01.webp) center/cover}
+.acc{max-width:var(--lienzo);width:100%;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,430px);gap:clamp(28px,5vw,80px);align-items:center}
+.acc .eyebrow{font-size:14px;font-weight:600;letter-spacing:.04em;opacity:.8;margin-bottom:12px}
+.acc h1{font-size:clamp(36px,calc(var(--u)*56),66px);max-width:14ch}
+.acc .lead{font-size:18px;max-width:46ch;opacity:.9}
+.pros{list-style:none;padding:0;margin:26px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 22px;max-width:560px}
+.pros li{display:grid;grid-template-columns:22px 1fr;gap:10px;font-size:15px;line-height:1.35}
+.pros svg{width:22px;height:22px;fill:none;stroke:var(--amb);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.card{border-radius:30px;padding:26px;color:var(--ink)}
+.card h2{font-size:26px;margin-bottom:4px}
+.card .seg{margin:14px 0 18px;background:rgba(127,127,127,.14)}.card .seg button{flex:1}
+.campo{display:grid;gap:6px;margin-bottom:12px;font-size:14px;font-weight:600}
+.campo input{font:16px var(--f);min-height:48px;padding:0 16px;border-radius:14px;border:0;background:rgba(255,255,255,.75);color:#1d1d1f;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+[data-tema=oscuro] .campo input{background:rgba(255,255,255,.1);color:#eef1f4;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.campo small{font-weight:400;color:var(--mute)}
+.card .btn.primary{width:100%;margin-top:6px}
+.enl{background:none;border:0;padding:8px 0;font:14px var(--f);color:var(--mute);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.aviso{font-size:14px;border-radius:14px;padding:10px 14px;margin:0 0 12px;background:rgba(255,176,32,.18)}
+.aviso.ok{background:rgba(47,168,96,.16)}
+.nota{font-size:13px;color:var(--mute);margin:14px 0 0}
+.franja{padding:56px max(4vw,16px) 0}
+.franja .in{max-width:var(--lienzo);margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:32px;align-items:start}
+.franja h2{font-size:clamp(26px,calc(var(--u)*36),42px)}
+.cmp{width:100%;border-collapse:collapse;font-size:15px}
+.cmp th,.cmp td{padding:12px 10px;text-align:left;border-bottom:1px solid rgba(127,127,127,.2);vertical-align:top}
+.cmp th{font-size:13px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600}
+@media(max-width:900px){.acc,.franja .in{grid-template-columns:1fr}#acceso{padding-top:100px}.pros{grid-template-columns:1fr}}
+
+/* ---------- simulador ---------- */
+body.en-simu{overflow:hidden}
+body.en-simu .tn-cab,body.en-simu #acceso,body.en-simu .franja,body.en-simu .tn-pie{display:none}
+#simu{position:fixed;inset:0;background:#c9c2b6;user-select:none;-webkit-user-select:none;font-size:15px}
+#mundo{position:absolute;inset:0;touch-action:none;cursor:grab}
+#mundo:active{cursor:grabbing}
+#simu.h-medir #mundo,#simu.h-ocultar #mundo,#simu.h-aislar #mundo{cursor:crosshair}
+.ov{position:absolute;z-index:3}
+.p-sup{top:max(12px,env(safe-area-inset-top));left:12px;right:12px;display:flex;gap:10px;align-items:center;pointer-events:none}
+.p-sup>*{pointer-events:auto}
+.marca{display:flex;align-items:center;gap:10px;border-radius:999px;padding:4px 6px 4px 16px;font-weight:700;font-size:15px;white-space:nowrap}
+.marca a{color:inherit;text-decoration:none;display:flex;align-items:center;gap:10px}
+.marca svg{width:26px}
+.marca .usr{font-weight:400;font-size:13px;color:var(--mute);max-width:16ch;overflow:hidden;text-overflow:ellipsis}
+.p-sup .esp{flex:1}
+.herr{left:12px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:2px;padding:6px;border-radius:26px}
+.herr button{position:relative}
+.herr button[aria-pressed=true]{background:#1d1d1f;color:#fff}
+[data-tema=oscuro] .herr button[aria-pressed=true]{background:#e6ebf0;color:#0e1013}
+.herr hr{width:60%;border:0;border-top:1px solid rgba(127,127,127,.3);margin:4px auto}
+.herr .btn{padding:0;width:46px}
+.herr .btn::after{content:attr(aria-label);position:absolute;left:54px;top:50%;transform:translateY(-50%);padding:6px 12px;border-radius:10px;background:#1d1d1f;color:#fff;font-size:13px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .15s;white-space:nowrap}
+.herr .btn:hover::after,.herr .btn:focus-visible::after{opacity:1}
+.info{left:72px;bottom:16px;max-width:min(420px,calc(100% - 300px));border-radius:22px;padding:14px 18px}
+.info .k{font-size:12px;font-weight:600;color:var(--mute)}
+.info h3{font-size:19px;margin:2px 0}
+.info p{margin:0;font-size:14px;color:var(--mute)}
+.info .num{font-variant-numeric:tabular-nums}
+.mapa{right:16px;bottom:16px;width:190px;height:190px;border-radius:24px;overflow:hidden;cursor:pointer}
+.mapa canvas{width:100%;height:100%;display:block}
+.mapa span{position:absolute;left:12px;top:8px;font-size:11px;font-weight:600;color:var(--mute)}
+.chip-v{left:50%;bottom:16px;transform:translateX(-50%);border-radius:999px;padding:8px 16px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+#prog{left:50%;top:50%;transform:translate(-50%,-50%);border-radius:999px;padding:12px 20px;font-weight:600}
+#toast{left:50%;top:76px;transform:translateX(-50%);border-radius:18px;padding:10px 16px;max-width:min(92%,520px);font-size:15px;text-align:center}
+.eti{position:absolute;z-index:2;transform:translate(-50%,-100%);pointer-events:none;white-space:nowrap;font-size:13px;font-weight:600;border-radius:999px;padding:6px 12px}
+.eti small{font-weight:400;color:var(--mute);margin-left:6px}
+.med{position:absolute;z-index:2;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;font:700 13px var(--f);font-variant-numeric:tabular-nums;color:#1d1d1f;background:var(--amb);border-radius:8px;padding:3px 8px;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+/* joystick y botones táctiles */
+.joy{left:24px;bottom:24px;width:132px;height:132px;border-radius:50%;touch-action:none}
+.joy i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 4px 14px rgba(0,0,0,.2)}
+.alt{right:24px;bottom:230px;display:flex;flex-direction:column;gap:8px}
+.alt button{width:56px;height:56px;border-radius:50%;padding:0;touch-action:none}
+/* ayuda y compartir */
+.dlg{inset:0;z-index:10;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.25)}
+.dlg .card{max-width:560px;width:100%;max-height:90vh;overflow:auto}
+.teclas{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:15px;margin:14px 0}
+kbd{font:600 13px var(--f);padding:3px 8px;border-radius:7px;background:rgba(127,127,127,.18);white-space:nowrap}
+.dlg .fila{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.dlg input{flex:1 1 220px;font:14px var(--f);min-height:44px;padding:0 14px;border-radius:12px;border:0;background:rgba(127,127,127,.14);color:var(--ink)}
+.solo-tactil{display:none}
+@media(pointer:coarse){.solo-tactil{display:revert}.solo-mouse{display:none}}
+@media(max-width:760px){
+ .marca{flex:1;padding-left:12px}.marca .usr{display:none}
+ .p-sup{flex-wrap:wrap;gap:8px;left:8px;right:8px}.p-sup .esp{display:none}
+ .p-sup .seg{order:3;width:100%}.p-sup .seg button{flex:1;padding:0 6px;min-height:36px;font-size:13px}
+ #bAyuda{background:rgba(255,255,255,.75)}
+ .herr{top:auto;bottom:max(8px,env(safe-area-inset-bottom));left:8px;right:8px;transform:none;flex-direction:row;justify-content:space-between;overflow-x:auto;border-radius:26px;padding:4px}
+ .herr hr{display:none}.herr .btn{width:38px;min-width:38px;flex:none}.herr .btn::after{display:none}
+ .joy{width:116px;height:116px;left:16px;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 70px)}
+ .alt{right:16px;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 76px)}
+ .mapa{width:96px;height:96px;top:172px;right:8px;bottom:auto;border-radius:18px}.mapa span{display:none}
+ .chip-v{top:172px;left:8px;bottom:auto;transform:none;font-size:13px;padding:6px 12px}
+ .info{left:8px;right:112px;top:172px;bottom:auto;max-width:none;padding:10px 14px;border-radius:18px}.info h3{font-size:16px}.info p{font-size:13px}
+ .info:not([hidden])~.chip-v{display:none}
+ #toast{top:auto;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 200px)}
+}
+@media(max-width:900px){.pros{display:none}.acc .lead{font-size:16px}.acc h1{font-size:clamp(32px,9vw,44px)}}
+</style>
+</head>
+<body>
+<header class="tn-cab" id="tnCab">
+  <a href="/" class="tn-marca"><svg viewBox="0 0 112 104" aria-hidden="true"><path fill="#f2f2f2" d="M0 0H112V104H107V55A49 49 0 0 0 58 6V104H0Z"/></svg><span>Tramo Norte</span></a>
+  <nav class="tn-nav" aria-label="Sitio">
+    <a href="/portafolio">PORTAFOLIO</a><a href="/#quienes-somos">QUIENES SOMOS</a><a href="/#servicios">SERVICIOS</a><a href="/ingenieria" aria-current="page">INGENIERIA</a><a href="/academia">ACADEMIA</a>
+  <div class="tn-sub"><div class="tn-sub-caja"><a href="/ingenieria/bim-simu" aria-current="page">BIM-SIMU</a><a href="/ingenieria/tn4d">PLUGIN TN4D</a><a href="/ingenieria/cotizador">COTIZADOR BIM</a></div></div>
+  </nav>
+  <button type="button" class="tn-tema" id="tnTema" aria-label="Cambiar entre modo claro y oscuro" title="Modo claro / oscuro"><svg class="tn-sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><svg class="tn-luna" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
+  <a href="/#contacto" class="tn-cta">PRESUPUESTO GRATIS</a>
+  <button type="button" class="tn-menu" id="tnMenu" aria-label="Abrir menú" aria-expanded="false"><span></span><span></span><span></span></button>
+</header>
+
+<section id="acceso">
+  <div class="acc">
+    <div>
+      <div class="eyebrow">BIM-SIMU · Simulador de faena</div>
+      <h1>Recorre la faena minera desde el navegador</h1>
+      <p class="lead">Camina, maneja o vuela un dron entre una pala P&amp;H 4100XPC y un pipe rack con sala de bombas. Mide, oculta y aísla piezas del modelo BIM, y comparte la vista exacta con tu equipo.</p>
+      <ul class="pros">
+        <li><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Sin instalar nada: funciona en el navegador</li>
+        <li><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Computador, tablet y celular</li>
+        <li><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>A pie, en camioneta o en dron</li>
+        <li><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Medición, ocultar, aislar y rayos X</li>
+      </ul>
+    </div>
+    <div class="card glass" id="tarjeta">
+      <div id="formAcceso">
+        <h2 id="tTit">Entra al simulador</h2>
+        <p class="mute" id="tSub" style="margin:0;color:var(--mute);font-size:15px">Necesitas una cuenta gratuita para recorrer la faena.</p>
+        <div class="seg" role="group" aria-label="Acceso"><button type="button" id="tabIn" aria-pressed="true">Iniciar sesión</button><button type="button" id="tabReg" aria-pressed="false">Crear cuenta</button></div>
+        <form id="fAcc" novalidate>
+          <div id="aviso" class="aviso" role="status" hidden></div>
+          <label class="campo" data-reg hidden>Nombre<input id="iNom" autocomplete="name" maxlength="80"></label>
+          <label class="campo" data-reg hidden>Empresa <small>(opcional)</small><input id="iEmp" autocomplete="organization" maxlength="80"></label>
+          <label class="campo">Correo<input id="iMail" type="email" autocomplete="email" required maxlength="120"></label>
+          <label class="campo" id="cPass">Contraseña<input id="iPass" type="password" autocomplete="current-password" minlength="6" required maxlength="72"></label>
+          <button class="btn primary" id="bEnviar" type="submit">Iniciar sesión</button>
+        </form>
+        <button type="button" class="enl" id="bOlvido">¿Olvidaste tu contraseña?</button>
+        <p class="nota" id="nota">La misma cuenta sirve para BIM-SIMU y para TN4D.</p>
+      </div>
+      <form id="fNueva" hidden novalidate>
+        <h2>Nueva contraseña</h2>
+        <p style="color:var(--mute);font-size:15px">Escribe la contraseña que usarás desde ahora.</p>
+        <div id="aviso2" class="aviso" role="status" hidden></div>
+        <label class="campo">Nueva contraseña<input id="iNueva" type="password" autocomplete="new-password" minlength="6" required maxlength="72"></label>
+        <button class="btn primary" type="submit">Guardar y entrar</button>
+      </form>
+    </div>
+  </div>
+</section>
+
+<section class="franja">
+  <div class="in">
+    <div><h2>Un simulador que corre en cualquier equipo</h2><p style="color:var(--mute)">Los simuladores de escritorio piden descargar más de 1 GB y una tarjeta gráfica dedicada. BIM-SIMU abre en segundos desde el navegador.</p></div>
+    <table class="cmp">
+      <thead><tr><th></th><th>BIM-SIMU</th></tr></thead>
+      <tbody>
+        <tr><td>Instalación</td><td>Ninguna, abre en el navegador</td></tr>
+        <tr><td>Equipos</td><td>Computador, tablet y celular</td></tr>
+        <tr><td>Recorrido</td><td>A pie, camioneta y dron</td></tr>
+        <tr><td>Herramientas</td><td>Medir, ocultar, aislar, rayos X y vista compartible</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<footer class="tn-pie"><div class="tn-pie-caja">
+  <div class="tn-pie-c">
+    <p>Av. Argentina N 2214, Antofagasta</p>
+    <p><a href="https://wa.me/56921995196" target="_blank" rel="noreferrer">(56) 921995196</a> · <a href="tel:+56935432291">(56) 935432291</a></p>
+    <p><a href="mailto:tramonorte.contacto@gmail.com">Tramonorte.contacto@gmail.com</a></p>
+  </div>
+  <div class="tn-pie-c"><p class="tn-pie-h">Horario de oficina</p><p>Lunes a Viernes<br>09:00 am - 18:00 pm</p></div>
+  <div class="tn-pie-c tn-pie-m"><a href="/" class="tn-marca"><svg viewBox="0 0 112 104" aria-hidden="true"><path fill="#f2f2f2" d="M0 0H112V104H107V55A49 49 0 0 0 58 6V104H0Z"/></svg><span>Tramo Norte</span></a><p>Simulación BIM de faena minera</p></div>
+</div></footer>
+
+<div id="simu" hidden>
+  <div id="mundo"></div>
+  <div id="etis"></div>
+  <div class="ov p-sup">
+    <div class="marca glass"><a href="/ingenieria" title="Volver a Ingeniería"><svg viewBox="0 0 112 104" aria-hidden="true"><path fill="currentColor" d="M0 0H112V104H107V55A49 49 0 0 0 58 6V104H0Z"/></svg>BIM-SIMU</a><span class="usr" id="usr"></span><button class="btn" id="bSalir" title="Cerrar sesión" aria-label="Cerrar sesión"><svg viewBox="0 0 24 24"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 8l-4 4 4 4M5 12h11"/></svg></button></div>
+    <div class="seg glass" role="group" aria-label="Modo de recorrido" id="modos">
+      <button type="button" data-m="pie" aria-pressed="true">A pie</button><button type="button" data-m="auto" aria-pressed="false">Camioneta</button><button type="button" data-m="dron" aria-pressed="false">Dron</button>
+    </div>
+    <span class="esp"></span>
+    <div class="seg glass" role="group" aria-label="Ir a" id="irA">
+      <button type="button" data-ir="pala" aria-pressed="false">Pala</button><button type="button" data-ir="rack" aria-pressed="false">Pipe rack</button><button type="button" data-ir="general" aria-pressed="false">Vista general</button>
+    </div>
+    <button class="btn glass" id="bAyuda" aria-label="Ayuda" title="Controles"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2-2.4 3.6M12 17.2v.1"/></svg></button>
+  </div>
+  <div class="ov herr glass" role="toolbar" aria-label="Herramientas">
+    <button class="btn" data-h="nav" aria-pressed="true" aria-label="Navegar e identificar"><svg viewBox="0 0 24 24"><path d="M5 3l14 7-6 2-2 6z"/></svg></button>
+    <button class="btn" data-h="medir" aria-pressed="false" aria-label="Medir distancia"><svg viewBox="0 0 24 24"><path d="M3 16.5 16.5 3 21 7.5 7.5 21zM7 12.5l2 2M10 9.5l2 2M13 6.5l2 2"/></svg></button>
+    <button class="btn" data-h="ocultar" aria-pressed="false" aria-label="Ocultar pieza"><svg viewBox="0 0 24 24"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6zM4 4l16 16"/></svg></button>
+    <button class="btn" data-h="aislar" aria-pressed="false" aria-label="Aislar pieza"><svg viewBox="0 0 24 24"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12 4 7.5"/></svg></button>
+    <hr>
+    <button class="btn" id="bRayos" aria-pressed="false" aria-label="Rayos X"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 15l5-5 4 4 3-3 4 4"/></svg></button>
+    <button class="btn" id="bTodo" aria-label="Mostrar todo"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/></svg></button>
+    <button class="btn" id="bBorrar" aria-label="Borrar medidas"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button>
+    <hr>
+    <button class="btn" id="bCompartir" aria-label="Compartir esta vista"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></button>
+    <button class="btn" id="bGuardar" aria-label="Guardar sesión"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/></svg></button>
+  </div>
+  <div class="ov info glass" id="info" hidden aria-live="polite"><div class="k" id="infoK"></div><h3 id="infoT"></h3><p id="infoP" class="num"></p></div>
+  <div class="ov chip-v glass" id="vel">A pie · 0 km/h</div>
+  <div class="ov mapa glass" id="mapa" title="Mapa: toca para ir"><canvas id="mapaC"></canvas><span>Mapa</span></div>
+  <div class="ov joy glass solo-tactil" id="joy"><i></i></div>
+  <div class="ov alt solo-tactil" id="alt" hidden><button class="btn glass" id="bSube" aria-label="Subir">▲</button><button class="btn glass" id="bBaja" aria-label="Bajar">▼</button></div>
+  <div class="ov glass" id="prog" hidden>Cargando…</div>
+  <div class="ov glass" id="toast" hidden role="status"></div>
+  <div class="ov dlg" id="dAyuda" hidden>
+    <div class="card glass" role="dialog" aria-modal="true" aria-labelledby="ayT">
+      <h2 id="ayT">Cómo moverse</h2>
+      <div class="teclas solo-mouse">
+        <span><kbd>W A S D</kbd> o flechas</span><span>Avanzar, retroceder y moverse a los lados</span>
+        <span><kbd>Arrastrar</kbd></span><span>Mirar alrededor</span>
+        <span><kbd>Shift</kbd></span><span>Correr o acelerar</span>
+        <span><kbd>E</kbd> / <kbd>Q</kbd></span><span>Subir y bajar en dron</span>
+        <span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></span><span>A pie, camioneta o dron</span>
+        <span><kbd>Clic</kbd></span><span>Usar la herramienta elegida sobre una pieza</span>
+      </div>
+      <div class="teclas solo-tactil">
+        <span><kbd>Joystick</kbd></span><span>Moverse (abajo a la izquierda)</span>
+        <span><kbd>Arrastrar</kbd></span><span>Mirar alrededor</span>
+        <span><kbd>▲ ▼</kbd></span><span>Subir y bajar en dron</span>
+        <span><kbd>Tocar</kbd></span><span>Usar la herramienta elegida sobre una pieza</span>
+      </div>
+      <p style="color:var(--mute);font-size:15px">Herramientas a la izquierda: identificar, medir, ocultar y aislar piezas, rayos X, compartir la vista y guardar tu sesión.</p>
+      <div class="fila"><button class="btn primary" id="bEmpezar">Empezar el recorrido</button><button class="btn" id="bRetomar" hidden>Retomar sesión guardada</button></div>
+    </div>
+  </div>
+  <div class="ov dlg" id="dComp" hidden>
+    <div class="card glass" role="dialog" aria-modal="true" aria-labelledby="cpT">
+      <h2 id="cpT">Compartir esta vista</h2>
+      <p style="color:var(--mute);font-size:15px">El enlace abre el simulador en esta misma posición, con las piezas ocultas y las medidas. Quien lo abra tendrá que iniciar sesión.</p>
+      <div class="fila"><input id="iEnlace" readonly aria-label="Enlace de la vista"><button class="btn primary" id="bCopiar">Copiar</button><button class="btn" id="bCerrarC">Cerrar</button></div>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+document.getElementById('tnTema').onclick=()=>{const r=document.documentElement;r.dataset.tema=r.dataset.tema==='oscuro'?'claro':'oscuro';try{localStorage.setItem('tema',r.dataset.tema)}catch(e){}};
+const c=document.getElementById('tnCab'),b=document.getElementById('tnMenu');
+const f=()=>c.classList.toggle('tn-bajo',scrollY>24);f();addEventListener('scroll',f,{passive:true});
+b.onclick=()=>{const o=c.classList.toggle('tn-abierta');b.setAttribute('aria-expanded',o);b.setAttribute('aria-label',o?'Cerrar menú':'Abrir menú')};
+}
+</script>
+<script src="../tn4d/app/lib/supabase.js"></script>
+<script type="importmap">{"imports":{"three":"../lib/build/three.module.js","three/addons/":"../lib/jsm/"}}</script>
+<script type="module" src="acceso.js"></script>
+</body>
+</html>
