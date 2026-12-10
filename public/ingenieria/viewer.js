@@ -75,7 +75,7 @@ const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 6000);
 camera.position.set(26, 14, 28);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.maxPolarAngle = Math.PI * .495; controls.target.set(0, 4, 0);
-const cad = capaCAD({ box, scene, camera, controls, mount: box.querySelector('.ov.tr') });   // capa técnica CAD + LOD
+const cad = capaCAD({ box, scene, camera, controls, mount: box.querySelector('.ov.tr'), lod: 'asb', fijo: true });   // capa técnica CAD, fija en As-Built (pedido de Jesús)
 scene.add(new THREE.HemisphereLight(0xeaf1ff, 0xcbb799, .9));
 const sun = new THREE.DirectionalLight(0xfff1dc, 2.6); sun.position.set(30, 40, 22); sun.castShadow = true;
 Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 160 }); sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0005; sun.shadow.normalBias = .04;

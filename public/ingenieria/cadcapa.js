@@ -8,12 +8,12 @@ const NIV = { '200': 0, '300': 1, '350': 2, asb: 3 };
 const mm = v => Math.round(v * 1000).toLocaleString('es-CL');
 const hash = s => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 
-export function capaCAD({ box, scene, camera, controls, mount, lod = '300', maxTags = 36 }) {
+export function capaCAD({ box, scene, camera, controls, mount, lod = '300', maxTags = 36, fijo = false }) {
   const C = { lod, notas: [], meshes: [], els: [], grupo: null, nube: null, cuadro: 0 };
   box.classList.add('cad-fondo');
   const capa = document.createElement('div'); capa.className = 'cad-notas'; box.appendChild(capa);
   const ui = document.createElement('div'); ui.className = 'cad-ui';
-  ui.innerHTML = `<div class="seg glass cad-lodsel" role="group" aria-label="Nivel de detalle">${LODS.map(([k, t]) => `<button data-lod="${k}" aria-pressed="${k === C.lod}">${t}</button>`).join('')}</div><div class="cad-params"></div>`;
+  ui.innerHTML = `<div class="seg glass cad-lodsel"${fijo ? ' hidden' : ''} role="group" aria-label="Nivel de detalle">${LODS.map(([k, t]) => `<button data-lod="${k}" aria-pressed="${k === C.lod}">${t}</button>`).join('')}</div><div class="cad-params"></div>`;
   (mount || box).appendChild(ui);
   const params = ui.querySelector('.cad-params');
   ui.addEventListener('click', e => {
