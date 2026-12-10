@@ -1,10 +1,12 @@
 // BIM-SIMU: recorrido libre en primera persona (a pie, camioneta, dron) por una faena minera
 // con la pala P&H 4100XPC (../models/pala.gltf.json) y el pipe rack (../rack.js).
-// Herramientas: identificar, medir, ocultar, aislar, rayos X, compartir vista y guardar sesión.
+// Herramientas: identificar, medir, ocultar, aislar, rayos X, corte, hora del día, foto, compartir vista y guardar sesión.
+// Cámara en primera o tercera persona (V), vista general con clic para viajar (T).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { buildRack, DISC } from '../rack.js';
+import { trabajador, camioneta, dron, torreLuz } from './avatares.js';
 
 const $ = id => document.getElementById(id);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -20,6 +22,7 @@ const PALA_POS = V(-34, 0, -8), PALA_ROT = .55;
 const RACK_POS = V(44, 0, -22);
 const INICIO = { pos: V(2, 0, 62), yaw: 0, pitch: -.03 };
 const ALTURA = { pie: 1.7, auto: 2.3 };
+const ASIENTO = V(-.42, 1.72, -.5); // ojo del conductor dentro de la camioneta
 const NOMBRE_MODO = { pie: 'A pie', auto: 'Camioneta', dron: 'Dron' };
 
 let toastT;
@@ -42,12 +45,13 @@ export function iniciar({ usuario, guardar }) {
   const camera = new THREE.PerspectiveCamera(chico ? 70 : 62, 1, .1, 3000);
   camera.rotation.order = 'YXZ';
 
-  scene.add(new THREE.HemisphereLight(0xdfe8f2, 0x8a7a64, 1.1));
+  const cielo = new THREE.HemisphereLight(0xdfe8f2, 0x8a7a64, 1.1); scene.add(cielo);
   const sol = new THREE.DirectionalLight(0xfff1dc, 2.6); sol.castShadow = true;
   Object.assign(sol.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, near: 1, far: 300 });
   sol.shadow.mapSize.set(2048, 2048); sol.shadow.bias = -.0005; sol.shadow.normalBias = .05;
   scene.add(sol, sol.target);
   const SOL_DIR = V(60, 110, 40);
+  renderer.localClippingEnabled = true;
 
   const tex = new THREE.TextureLoader();
   tex.load('../env/mina.jpg', t => {
@@ -88,6 +92,13 @@ export function iniciar({ usuario, guardar }) {
     const casco = new THREE.Mesh(new THREE.SphereGeometry(.135, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), mt(0xf4f4f2)); casco.position.y = 1.63; g.add(casco);
     g.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
   };
+
+  // ---------- avatares y torres de iluminación ----------
+  const yo = trabajador(), auto = camioneta(), dr = dron();
+  scene.add(yo, auto, dr);
+  const AUTO = { pos: V(10, 0, 66), yaw: 0, vel: 0 }; // la camioneta queda estacionada donde la dejas
+  const torres = [[-12, 20, 2.6], [60, 6, -2.2], [16, -60, 3.6], [-70, -40, .8]].map(([x, z, r]) => { const t = torreLuz(); t.position.set(x, 0, z); t.rotation.y = r; scene.add(t); return t; });
+  let focos = false, focosAuto = true, baliza = true;
 
   // ---------- piezas (todo lo que se puede identificar, medir, ocultar y aislar) ----------
   const piezas = [];
@@ -171,6 +182,7 @@ export function iniciar({ usuario, guardar }) {
       palaLista = true; prog.hidden = true; rehacerSolidos(); armarEtiquetas();
       if (pendiente) { aplicarVis(pendiente); pendiente = null; }
       if (rayosX) ponerRayos(true);
+      if (corte.on) aplicarCorte();
     } catch (e) { console.error(e); prog.textContent = 'No se pudo cargar la pala. Recarga la página para reintentar.'; }
   }
 
@@ -189,17 +201,29 @@ export function iniciar({ usuario, guardar }) {
   const choca = (x, z, rad) => { const s = solidos; for (let i = 0; i < s.length; i += 4) if (x > s[i] - rad && x < s[i + 2] + rad && z > s[i + 1] - rad && z < s[i + 3] + rad) return true; return false; };
 
   // ---------- jugador ----------
-  const P = { pos: INICIO.pos.clone(), yaw: INICIO.yaw, pitch: INICIO.pitch, modo: 'pie', vel: 0, vy: 0 };
+  const P = { pos: INICIO.pos.clone(), yaw: INICIO.yaw, pitch: INICIO.pitch, modo: 'pie', vel: 0, vy: 0, salto: 0, agachado: false, tercera: true, orb: 0 };
   let viaje = null; // transición suave al usar "Ir a"
   const teclas = new Set(), joy = { x: 0, y: 0 }, alt = { v: 0 };
   function ponerModo(m, silencio) {
     if (m === P.modo) return;
+    const de = P.modo;
+    if (de === 'auto') { // bajarse: la camioneta queda estacionada y apareces al lado del conductor
+      AUTO.pos.copy(P.pos); AUTO.yaw = P.yaw; AUTO.vel = 0;
+      const lado = V(-Math.cos(P.yaw), 0, Math.sin(P.yaw)).multiplyScalar(2.2); P.pos.add(lado); P.orb = 0;
+    }
+    if (m === 'auto') {
+      const lejos = Math.hypot(AUTO.pos.x - P.pos.x, AUTO.pos.z - P.pos.z) > 12;
+      if (lejos && de !== 'dron') { AUTO.pos.set(P.pos.x, 0, P.pos.z).add(V(Math.cos(P.yaw), 0, -Math.sin(P.yaw)).multiplyScalar(3)); AUTO.yaw = P.yaw; if (!silencio) aviso('La camioneta llegó a tu lado.', 1800); }
+      if (de === 'dron') { AUTO.pos.set(P.pos.x, 0, P.pos.z); if (Math.hypot(AUTO.pos.x, AUTO.pos.z) > PISO) AUTO.pos.setLength(PISO - 4).setY(0); AUTO.yaw = P.yaw; }
+      P.pos.copy(AUTO.pos); P.yaw = AUTO.yaw; P.orb = 0;
+    }
     if (m === 'dron') P.pos.y = Math.max(P.pos.y, ALTURA[P.modo] || 1.7) + 6;
     else { P.pos.y = 0; if (Math.hypot(P.pos.x, P.pos.z) > PISO) P.pos.setLength(PISO - 2).setY(0); }
-    P.modo = m; P.vel = 0;
+    P.modo = m; P.vel = 0; P.agachado = false; P.salto = 0; P.vy = 0;
     document.querySelectorAll('#modos button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m));
     $('alt').hidden = m !== 'dron';
-    if (!silencio) aviso({ pie: 'A pie: camina con W A S D o el joystick.', auto: 'Camioneta: W acelera, S frena, A y D giran.', dron: 'Dron: E sube y Q baja (▲ ▼ en pantalla).' }[m], 2600);
+    hud();
+    if (!silencio) aviso({ pie: 'A pie: W A S D para caminar, Shift corre, Espacio salta y C te agacha.', auto: 'Camioneta: W acelera, S frena, A y D giran. F para bajarte.', dron: 'Dron: E sube y Q baja (▲ ▼ en pantalla).' }[m], 2800);
   }
   $('modos').onclick = e => { const b = e.target.closest('button'); if (b) ponerModo(b.dataset.m); };
 
@@ -223,10 +247,13 @@ export function iniciar({ usuario, guardar }) {
     const rapido = teclas.has('ShiftLeft') || teclas.has('ShiftRight');
     if (P.modo === 'pie') {
       const v = adelante().multiplyScalar(f).add(derecha().multiplyScalar(s)); if (v.length() > 1) v.normalize();
-      const sp = rapido ? 5.2 : 2.4; mover(v.x * sp * dt, v.z * sp * dt, .35); P.vel = v.length() * sp;
+      const sp = P.agachado ? 1.2 : rapido ? 5.2 : 2.4; mover(v.x * sp * dt, v.z * sp * dt, .35); P.vel = v.length() * sp;
+      if (P.salto > 0 || P.vy > 0) { P.vy -= 9.8 * dt; P.salto = Math.max(0, P.salto + P.vy * dt); if (P.salto === 0) P.vy = 0; }
     } else if (P.modo === 'auto') {
       const max = rapido ? 22 : 13;
-      if (f) P.vel += f * (f * P.vel < 0 ? 14 : 5) * dt; else P.vel -= Math.sign(P.vel) * Math.min(Math.abs(P.vel), 4 * dt);
+      if (teclas.has('Space')) P.vel -= Math.sign(P.vel) * Math.min(Math.abs(P.vel), 18 * dt); // freno de mano
+      else if (f) P.vel += f * (f * P.vel < 0 ? 14 : 5) * dt; else P.vel -= Math.sign(P.vel) * Math.min(Math.abs(P.vel), 4 * dt);
+      if (Math.abs(P.vel) > 1) P.orb *= Math.max(0, 1 - dt * 1.5);
       P.vel = Math.max(-5, Math.min(max, P.vel));
       P.yaw -= s * 1.1 * dt * Math.min(1, Math.abs(P.vel) / 4) * Math.sign(P.vel || 1);
       const a = adelante(); if (!mover(a.x * P.vel * dt, a.z * P.vel * dt, 1.3) && Math.abs(P.vel) > 2) { P.vel *= .3; }
@@ -240,18 +267,52 @@ export function iniciar({ usuario, guardar }) {
     }
   }
   function terrenoEn(R) { let y = 0; for (let i = 1; i < perfil.length; i++) { const a = perfil[i - 1], b = perfil[i]; if (R >= a.x && R <= b.x) return b.x === a.x ? b.y : a.y + (b.y - a.y) * (R - a.x) / (b.x - a.x); if (R > b.x) y = b.y; } return y; }
-  function camara() {
-    const h = P.modo === 'dron' ? 0 : ALTURA[P.modo];
-    camera.position.set(P.pos.x, P.pos.y + h, P.pos.z);
-    camera.rotation.set(P.pitch, P.yaw, 0);
-    sol.position.copy(P.pos).add(SOL_DIR); sol.target.position.copy(P.pos);
+  const dirCam = (yaw, pitch) => V(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+  function sueloEn(x, z) { const R = Math.hypot(x, z); return R > PISO ? terrenoEn(R) : 0; }
+  let reloj0 = 0;
+  function camara(dt) {
+    reloj0 += dt;
+    const enAuto = P.modo === 'auto', enDron = P.modo === 'dron', enPie = P.modo === 'pie';
+    // avatares
+    yo.visible = enPie && P.tercera; yo.position.set(P.pos.x, P.salto, P.pos.z); yo.rotation.y = P.yaw; yo.userData.animar(dt, Math.abs(P.vel), P.agachado);
+    if (enAuto) { auto.position.copy(P.pos); auto.rotation.y = P.yaw; }
+    else { auto.position.copy(AUTO.pos); auto.rotation.y = AUTO.yaw; }
+    auto.userData.primera(enAuto && !P.tercera);
+    auto.userData.animar(dt, enAuto ? P.vel : 0, focos || (focosAuto && noche), baliza && enAuto, reloj0);
+    dr.visible = enDron && P.tercera; if (enDron) { dr.position.set(P.pos.x, P.pos.y, P.pos.z); dr.rotation.set(-Math.min(.3, P.vel * .015), P.yaw, 0, 'YXZ'); dr.userData.animar(dt, reloj0); }
+    // cámara
+    const yaw = P.yaw + P.orb;
+    if (!P.tercera) {
+      if (enAuto) { const e = ASIENTO.clone().applyAxisAngle(V(0, 1, 0), P.yaw); camera.position.copy(P.pos).add(e); }
+      else camera.position.set(P.pos.x, P.pos.y + (enDron ? 0 : P.agachado ? 1.1 : ALTURA.pie) + P.salto, P.pos.z);
+      camera.rotation.set(P.pitch, yaw, 0);
+    } else {
+      const alto = enAuto ? 2.2 : enDron ? .2 : P.agachado ? 1.05 : 1.55, dist = enAuto ? 9.5 : enDron ? 4.5 : 3.6;
+      const pitch = Math.max(-1.35, Math.min(.45, P.pitch - (enAuto ? .12 : .08)));
+      const obj = V(P.pos.x, P.pos.y + alto + (enPie ? P.salto : 0), P.pos.z);
+      const pos = obj.clone().addScaledVector(dirCam(yaw, pitch), -dist);
+      if (enPie) pos.add(V(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(.55)); // sobre el hombro
+      pos.y = Math.max(pos.y, sueloEn(pos.x, pos.z) + .4);
+      camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0);
+    }
+    sol.position.copy(P.pos).add(solDir); sol.target.position.copy(P.pos);
   }
 
   // ---------- teclado, mirar y tocar ----------
   addEventListener('keydown', e => {
     if (e.target.closest && e.target.closest('input,textarea')) return;
     if (!$('dAyuda').hidden || !$('dComp').hidden) { if (e.key === 'Escape') { $('dAyuda').hidden = true; $('dComp').hidden = true; } return; }
+    if (e.key === 'Escape' && destino) { salirDestino(true); return; }
     if (['Digit1', 'Digit2', 'Digit3'].includes(e.code)) ponerModo(['pie', 'auto', 'dron'][+e.code.slice(5) - 1]);
+    if (!e.repeat) {
+      if (e.code === 'KeyV') camaraToggle();
+      if (e.code === 'KeyT') destino ? salirDestino(true) : vistaGeneral();
+      if (e.code === 'KeyF') ponerModo(P.modo === 'auto' ? 'pie' : 'auto');
+      if (e.code === 'KeyL') { if (focosAuto) { focosAuto = false; focos = !noche; } else focos = !focos; aviso('Luces de la camioneta: ' + (focos ? 'encendidas' : 'apagadas'), 1500); hud(); }
+      if (e.code === 'KeyB') { baliza = !baliza; aviso('Baliza: ' + (baliza ? 'encendida' : 'apagada'), 1500); hud(); }
+      if (e.code === 'Space' && P.modo === 'pie' && P.salto === 0 && !P.agachado) { P.vy = 4.2; P.salto = .001; }
+      if (e.code === 'KeyC' && P.modo === 'pie') { P.agachado = !P.agachado; hud(); }
+    }
     if (/^(Key[WASDEQC]|Arrow|Space|Shift)/.test(e.code)) { teclas.add(e.code); if (/^Arrow|Space/.test(e.code)) e.preventDefault(); }
   });
   addEventListener('keyup', e => teclas.delete(e.code));
@@ -261,7 +322,7 @@ export function iniciar({ usuario, guardar }) {
   cv.addEventListener('pointerdown', e => { if (mira) return; mira = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now() }; cv.setPointerCapture(e.pointerId); });
   cv.addEventListener('pointermove', e => {
     if (!mira || e.pointerId !== mira.id) return;
-    const k = tactil ? .0058 : .0042; P.yaw += (e.clientX - mira.x) * k; P.pitch += (e.clientY - mira.y) * k;
+    const k = tactil ? .0058 : .0042; if (P.modo === 'auto') P.orb += (e.clientX - mira.x) * k; else P.yaw += (e.clientX - mira.x) * k; P.pitch += (e.clientY - mira.y) * k;
     P.pitch = Math.max(-1.5, Math.min(1.5, P.pitch)); mira.x = e.clientX; mira.y = e.clientY; viaje = null;
   });
   const soltar = e => {
@@ -297,7 +358,7 @@ export function iniciar({ usuario, guardar }) {
   function tocar(x, y) {
     const r = cv.getBoundingClientRect(); ndc.set((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, camera);
     const lista = piezas.filter(m => m.visible && (rayosX ? true : !m.userData.vidrio)).concat(suelos);
-    return ray.intersectObjects(lista, false)[0] || null;
+    return ray.intersectObjects(lista, false).find(h => !corte.on || h.object.userData.suelo || h.point.y <= corte.h) || null;
   }
   const conjuntoDe = m => m.userData.grupo === 'rack' ? m.userData.el.meshes : [m];
   function marcar(ms) {
@@ -312,6 +373,7 @@ export function iniciar({ usuario, guardar }) {
   function mostrarInfo(k, t, p) { $('infoK').textContent = k; $('infoT').textContent = t; $('infoP').textContent = p; $('info').hidden = false; }
   function accion(x, y) {
     const hit = tocar(x, y);
+    if (destino) { if (hit) viajarA(hit.point); return; }
     if (herr === 'medir') { if (hit) punto(hit.point.clone()); return; }
     if (!hit) { marcar([]); $('info').hidden = true; return; }
     const m = hit.object;
@@ -378,7 +440,99 @@ export function iniciar({ usuario, guardar }) {
     let y0 = P.yaw; while (y1 - y0 > Math.PI) y0 += Math.PI * 2; while (y0 - y1 > Math.PI) y0 -= Math.PI * 2;
     viaje = { p0: P.pos.clone(), p1, y0, y1, t0: P.pitch, t1, k: 0 };
   }
-  $('irA').onclick = e => { const b = e.target.closest('button'); if (b) irA(b.dataset.ir); };
+  $('irA').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.ir === 'general') vistaGeneral(); else { if (destino) salirDestino(); irA(b.dataset.ir); } };
+
+  // ---------- vista general (T): mira la faena desde arriba y toca un punto para viajar ----------
+  let destino = null;
+  function vistaGeneral() {
+    if (destino) return;
+    destino = { modo: P.modo === 'dron' ? 'pie' : P.modo, pos: P.pos.clone(), yaw: P.yaw, pitch: P.pitch, tercera: P.tercera };
+    ponerModo('dron', true); P.tercera = false;
+    viaje = { p0: P.pos.clone(), p1: V(0, 250, 70), y0: P.yaw, y1: 0, t0: P.pitch, t1: -1.3, k: 0 };
+    $('simu').classList.add('en-destino'); $('destino').hidden = false;
+  }
+  function salirDestino(volver) {
+    if (!destino) return; const d = destino; destino = null;
+    $('simu').classList.remove('en-destino'); $('destino').hidden = true;
+    if (volver) { ponerModo(d.modo, true); P.tercera = d.tercera; viaje = { p0: P.pos.clone(), p1: d.pos, y0: P.yaw, y1: d.yaw, t0: P.pitch, t1: d.pitch, k: 0 }; }
+    return d;
+  }
+  function viajarA(pt) {
+    const d = salirDestino(); const p = V(pt.x, 0, pt.z);
+    if (Math.hypot(p.x, p.z) > PISO - 3) p.setLength(PISO - 3).setY(0);
+    for (let i = 0; i < 60 && choca(p.x, p.z, 1.4); i++) p.add(V(0, 0, 2)); // fuera de los equipos
+    const desde = P.pos.clone();
+    P.modo = 'dron'; ponerModo(d.modo, true); P.tercera = d.tercera; P.pos.copy(desde);
+    if (P.modo === 'auto') { AUTO.pos.copy(p); }
+    const to = V(0, 0, 0).sub(p); const y1 = Math.abs(to.x) + Math.abs(to.z) > 1 ? Math.atan2(-to.x, -to.z) : P.yaw;
+    viaje = { p0: desde, p1: p, y0: P.yaw, y1, t0: P.pitch, t1: -.05, k: 0 };
+    marcaDestino.position.set(p.x, .05, p.z); marcaDestino.visible = true; setTimeout(() => marcaDestino.visible = false, 1600);
+  }
+  const marcaDestino = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.5, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffb020, transparent: true, opacity: .9, depthTest: false }));
+  marcaDestino.visible = false; marcaDestino.renderOrder = 11; scene.add(marcaDestino);
+  $('bDestinoX').onclick = () => salirDestino(true);
+
+  // ---------- cámara primera / tercera persona ----------
+  function camaraToggle() { if (destino) return; P.tercera = !P.tercera; $('bCam').setAttribute('aria-pressed', !P.tercera); aviso(P.tercera ? 'Cámara en tercera persona.' : 'Cámara en primera persona.', 1500); }
+  $('bCam').onclick = camaraToggle;
+
+  // ---------- hora del día ----------
+  let hora = 13, noche = false; const solDir = SOL_DIR.clone();
+  const cFog = new THREE.Color(), DIA = new THREE.Color(0xd6ccbb), NOCHE = new THREE.Color(0x141b24);
+  function ponerHora(h) {
+    hora = h; const a = (h - 6) / 12 * Math.PI, el = Math.sin(a), k = Math.max(0, Math.min(1, el * 1.6 + .08));
+    solDir.set(Math.cos(a) * 120, Math.max(8, el * 130), 40);
+    sol.intensity = 2.6 * Math.max(0, Math.min(1, el * 2)); sol.color.setHSL(.09, .6 * (1 - k) + .25, .55 + .3 * k);
+    cielo.intensity = .12 + .98 * k; scene.backgroundIntensity = .06 + .94 * k; scene.environmentIntensity = .08 + .62 * k;
+    renderer.toneMappingExposure = .75 + .3 * k;
+    scene.fog.color.copy(cFog.copy(NOCHE).lerp(DIA, k));
+    noche = k < .35; torres.forEach(t => t.userData.encender(noche));
+    const hh = Math.floor(h), mm = Math.round((h - hh) * 60);
+    $('horaT').textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; $('rHora').value = h;
+    hud();
+  }
+  $('rHora').oninput = e => ponerHora(+e.target.value);
+  $('bHora').onclick = () => { const o = $('pHora').hidden; $('pHora').hidden = !o; $('pCorte').hidden = true; $('bHora').setAttribute('aria-pressed', o); $('bCorte').setAttribute('aria-pressed', corte.on); };
+
+  // ---------- corte horizontal ----------
+  const corte = { on: false, h: 6, plano: new THREE.Plane(V(0, -1, 0), 6) };
+  function aplicarCorte() {
+    corte.plano.constant = corte.h; const pl = corte.on ? [corte.plano] : null;
+    for (const m of piezas) { m.material.clippingPlanes = pl; m.material.clipShadows = true; m.material.needsUpdate = true; }
+    $('corteT').textContent = fmt(corte.h, 1) + ' m';
+  }
+  $('rCorte').oninput = e => { corte.h = +e.target.value; aplicarCorte(); };
+  $('bCorte').onclick = () => {
+    corte.on = !corte.on; $('pCorte').hidden = !corte.on; $('pHora').hidden = true; $('bHora').setAttribute('aria-pressed', false);
+    $('bCorte').setAttribute('aria-pressed', corte.on); aplicarCorte();
+    if (corte.on) aviso('Corte activo: mueve la barra para cortar los equipos a esa altura.', 2600);
+  };
+
+  // ---------- foto y pantalla completa ----------
+  $('bFoto').onclick = () => {
+    renderer.render(scene, camera);
+    cv.toBlob(b => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `bim-simu-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); aviso('Foto guardada en tus descargas.', 2000); }, 'image/png');
+  };
+  const simuEl = $('simu');
+  $('bPantalla').onclick = () => {
+    const fs = document.fullscreenElement || document.webkitFullscreenElement;
+    if (fs) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else (simuEl.requestFullscreen || simuEl.webkitRequestFullscreen)?.call(simuEl);
+  };
+  addEventListener('fullscreenchange', () => $('bPantalla').setAttribute('aria-pressed', !!document.fullscreenElement));
+
+  // ---------- panel de teclas según el modo ----------
+  const K = t => `<kbd>${t}</kbd>`;
+  function hud() {
+    const h = $('hudK'); if (!h) return;
+    h.innerHTML = {
+      pie: `${K('W A S D')} caminar · ${K('Shift')} correr · ${K('Espacio')} saltar · ${K('C')} ${P.agachado ? 'levantarse' : 'agacharse'} · ${K('F')} camioneta · ${K('V')} cámara · ${K('T')} vista general`,
+      auto: `${K('W S')} acelerar y frenar · ${K('A D')} girar · ${K('Espacio')} freno de mano · ${K('F')} bajarse · ${K('L')} luces ${focos || (focosAuto && noche) ? 'on' : 'off'}${focosAuto ? ' (auto)' : ''} · ${K('B')} baliza ${baliza ? 'on' : 'off'} · ${K('V')} cámara`,
+      dron: `${K('W A S D')} volar · ${K('E')} subir · ${K('Q')} bajar · ${K('Shift')} rápido · ${K('V')} cámara · ${K('1')} aterrizar`
+    }[P.modo];
+  }
+  $('hudX').onclick = () => { $('hudK').hidden = !$('hudK').hidden; $('hudX').setAttribute('aria-label', $('hudK').hidden ? 'Mostrar teclas' : 'Ocultar teclas'); $('hudX').textContent = $('hudK').hidden ? '?' : '×'; };
+
 
   // ---------- mapa ----------
   const mc = $('mapaC'), mx = mc.getContext('2d'); let mapaT = 0;
@@ -408,6 +562,8 @@ export function iniciar({ usuario, guardar }) {
     const e = { m: P.modo, p: [r1(P.pos.x), r1(P.pos.y), r1(P.pos.z)], y: r2(P.yaw), t: r2(P.pitch) };
     if (aislado) e.i = [...aislado]; else if (ocultas.size) e.h = [...ocultas];
     if (rayosX) e.x = 1;
+    if (hora !== 13) e.o = r2(hora);
+    if (!P.tercera) e.c = 1;
     if (medidas.length) e.d = medidas.map(m => [m.a.x, m.a.y, m.a.z, m.b.x, m.b.y, m.b.z].map(r2));
     return e;
   }
@@ -417,6 +573,8 @@ export function iniciar({ usuario, guardar }) {
       if (e.p) P.pos.set(+e.p[0] || 0, +e.p[1] || 0, +e.p[2] || 0); if (isFinite(e.y)) P.yaw = +e.y; if (isFinite(e.t)) P.pitch = +e.t;
       borrarMedidas(); (e.d || []).slice(0, 50).forEach(d => nuevaMedida(V(+d[0], +d[1], +d[2]), V(+d[3], +d[4], +d[5])));
       ponerRayos(!!e.x);
+      if (isFinite(e.o)) ponerHora(Math.max(0, Math.min(24, +e.o)));
+      P.tercera = !e.c; $('bCam').setAttribute('aria-pressed', !!e.c);
       if ((e.i || e.h) && !palaLista) pendiente = { i: e.i, h: e.h };
       aplicarVis(e); $('info').hidden = true;
     } catch (err) { aviso('No se pudo abrir esa vista.'); }
@@ -448,14 +606,31 @@ export function iniciar({ usuario, guardar }) {
   else if (!vioAyuda || usuario.datos) $('dAyuda').hidden = false;
   ponerModo(P.modo, true); rehacerSolidos();
 
+  // ---------- calidad automática: mide los primeros segundos y baja la resolución si el equipo no da ----------
+  let cal = { n: 0, t: 0, nivel: 0, listo: false };
+  function calidad(dt) {
+    if (cal.listo || !palaLista || document.hidden) return;
+    cal.n++; cal.t += dt; if (cal.n < 120) return;
+    const fps = cal.n / cal.t; cal.n = 0; cal.t = 0;
+    if (fps < 28 && cal.nivel < 2) {
+      cal.nivel++;
+      if (cal.nivel === 1) renderer.setPixelRatio(1);
+      if (cal.nivel === 2) { renderer.setPixelRatio(.8); renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
+      const w = box.clientWidth, h = box.clientHeight; renderer.setSize(w, h, false);
+      aviso('Ajustamos la calidad a tu equipo para que el recorrido vaya fluido.', 2600);
+    } else cal.listo = true;
+  }
+  ponerHora(13); hud();
+
   new ResizeObserver(() => { const w = box.clientWidth, h = box.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }).observe(box);
   const reloj = new THREE.Clock(); let chipT = 0;
   renderer.setAnimationLoop(() => {
     const dt = Math.min(reloj.getDelta(), .1);
-    paso(dt); camara(); renderer.render(scene, camera);
+    paso(dt); camara(dt); renderer.render(scene, camera);
     for (const e of etiquetas) proyectar(e.p, e.el, `${esc(e.c.nombre)}<small>${fmt(camera.position.distanceTo(e.p), 0)} m</small>`);
     for (const m of medidas) proyectar(m.mid, m.el);
-    chipT += dt; if (chipT > .15) { chipT = 0; $('vel').textContent = `${NOMBRE_MODO[P.modo]} · ${fmt(Math.abs(P.vel) * 3.6, 0)} km/h` + (P.modo === 'dron' ? ` · altura ${fmt(P.pos.y, 0)} m` : ''); }
+    chipT += dt; if (chipT > .15) { chipT = 0; $('velM').textContent = destino ? 'Vista general' : NOMBRE_MODO[P.modo] + (P.modo === 'auto' ? ' 4×4' : ''); $('velV').textContent = destino ? 'Toca un punto' : P.modo === 'dron' ? `Alt. ${fmt(P.pos.y, 1)} m` : `${fmt(Math.abs(P.vel) * 3.6, 0)} km/h`; }
+    calidad(dt);
     mapaT += dt; if (mapaT > .1) { mapaT = 0; dibujarMapa(); }
   });
   cargarPala();
