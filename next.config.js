@@ -5,6 +5,7 @@ const nextConfig = {
     return [
       { source: '/ingenieria', destination: '/ingenieria/index.html' },
       { source: '/ingenieria/tn4d', destination: '/ingenieria/tn4d/index.html' },
+      { source: '/ingenieria/bim-simu', destination: '/ingenieria/bim-simu/index.html' },
     ]
   },
   images: {
