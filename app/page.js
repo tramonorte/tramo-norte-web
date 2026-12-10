@@ -4,6 +4,7 @@ import Link from 'next/link'
 import Footer from './components/Footer'
 import Hero from './components/Hero'
 import Revela from './components/Revela'
+import TarjetaServicio from './components/TarjetaServicio'
 
 const WHATSAPP = '56921995196'
 // Google Apps Script de Tramo Norte que guarda cada contacto en la hoja de cálculo
@@ -15,6 +16,7 @@ const SERVICIOS = [
     nombre: 'Arquitectura',
     href: '/portafolio',
     ver: 'Ver portafolio',
+    imagen: '/img/hero.webp',
     items: [
       'Tramitaciones municipales',
       'Permisos de Obra Menor',
@@ -28,6 +30,7 @@ const SERVICIOS = [
     nombre: 'BIM & Digitalización',
     href: '/ingenieria',
     ver: 'Ver ingeniería',
+    imagen: '/img/proyectos/simulacion-minera/01.webp',
     items: ['Modelado', 'Coordinación', 'Scan to BIM', 'Gestión BIM'],
   },
   {
@@ -35,6 +38,7 @@ const SERVICIOS = [
     nombre: 'Académia & Innovación',
     href: '/academia',
     ver: 'Ver academia',
+    imagen: '/img/portada/academia.webp',
     items: ['Cursos BIM', 'Capacitación Corporativa', 'Apoyo a estudiantes y profesionales'],
   },
 ]
@@ -98,15 +102,7 @@ export default function Home() {
       <section className="servicios" id="servicios">
         <h2 className="anim">Servicios</h2>
         <div className="servicios-fila">
-          {SERVICIOS.map((s, i) => (
-            <article key={s.n} className="anim vidrio" style={{ '--d': `${i * 0.15}s` }}>
-              <span className="servicios-n">{s.n}</span>
-              <h3>{s.nombre}</h3>
-              <ul>{s.items.map((i) => <li key={i}>{i}</li>)}</ul>
-              {/* Toda la tarjeta lleva a la página del servicio (el enlace se estira con ::after) */}
-              <Link className="servicios-ir" href={s.href}>{s.ver} →</Link>
-            </article>
-          ))}
+          {SERVICIOS.map((s, i) => <TarjetaServicio key={s.n} s={s} i={i} />)}
         </div>
       </section>
 
