@@ -252,6 +252,10 @@ html { scroll-padding-top: calc(var(--u) * 110); }
 .servicios h3 { margin-top: calc(var(--u) * 19); min-height: calc(var(--u) * 64); font-size: calc(var(--u) * 27.7); font-weight: 400; letter-spacing: 0.06em; line-height: 1.14; }
 .servicios ul { margin-top: calc(var(--u) * 58); padding-left: calc(var(--u) * 24); font-size: calc(var(--u) * 20); font-weight: 300; letter-spacing: 0.01em; line-height: 1.75; }
 .servicios li::marker { font-size: 0.7em; }
+.servicios-ir { position: absolute; left: calc(var(--u) * 26); bottom: calc(var(--u) * 34); font-size: calc(var(--u) * 15); letter-spacing: 0.06em; color: inherit; text-decoration: none; border-bottom: 1px solid currentColor; padding-bottom: 2px; }
+.servicios-ir::after { content: ''; position: absolute; inset: -100vmax; }
+.servicios article { cursor: pointer; }
+.servicios article:has(.servicios-ir:focus-visible) { outline: 2px solid var(--acento); outline-offset: 3px; }
 
 .contacto { position: relative; height: calc(var(--u) * 830); }
 .contacto-etiqueta { position: absolute; left: calc(var(--u) * 84); top: calc(var(--u) * 70); font-size: calc(var(--u) * 13.3); letter-spacing: 0.14em; color: var(--suave); }
@@ -545,6 +549,8 @@ html { scroll-padding-top: calc(var(--u) * 110); }
   .servicios-n { font-size: 36px; }
   .servicios h3 { min-height: 0; margin-top: 10px; font-size: 24px; }
   .servicios ul { margin-top: 20px; font-size: 17px; line-height: 1.8; }
+  .servicios-ir { position: static; display: inline-block; margin-top: 16px; font-size: 14px; }
+  .servicios-ir::after { inset: 0; }
 
   .contacto { height: auto; padding: 30px 20px 44px; }
   .contacto-etiqueta, .contacto-texto, .formulario { position: static; }

@@ -13,6 +13,8 @@ const SERVICIOS = [
   {
     n: '01.',
     nombre: 'Arquitectura',
+    href: '/portafolio',
+    ver: 'Ver portafolio',
     items: [
       'Tramitaciones municipales',
       'Permisos de Obra Menor',
@@ -24,11 +26,15 @@ const SERVICIOS = [
   {
     n: '02.',
     nombre: 'BIM & Digitalización',
+    href: '/ingenieria',
+    ver: 'Ver ingeniería',
     items: ['Modelado', 'Coordinación', 'Scan to BIM', 'Gestión BIM'],
   },
   {
     n: '03.',
     nombre: 'Académia & Innovación',
+    href: '/academia',
+    ver: 'Ver academia',
     items: ['Cursos BIM', 'Capacitación Corporativa', 'Apoyo a estudiantes y profesionales'],
   },
 ]
@@ -97,6 +103,8 @@ export default function Home() {
               <span className="servicios-n">{s.n}</span>
               <h3>{s.nombre}</h3>
               <ul>{s.items.map((i) => <li key={i}>{i}</li>)}</ul>
+              {/* Toda la tarjeta lleva a la página del servicio (el enlace se estira con ::after) */}
+              <Link className="servicios-ir" href={s.href}>{s.ver} →</Link>
             </article>
           ))}
         </div>
