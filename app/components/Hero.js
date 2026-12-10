@@ -1,17 +1,15 @@
 import Header from './Header'
+import PortadaFondo from './PortadaFondo'
 
-// Portada: render del CEU con un panel de vidrio encima.
+// Portada: una imagen por servicio (arquitectura, BIM, academia) con un panel de vidrio encima.
 export default function Hero() {
   return (
     <section className="hero">
-      <div className="hero-marco">
-        <img className="hero-render" src="/img/hero.webp" alt="Render de Tramo Norte" fetchPriority="high" />
-        <span className="hero-velo" aria-hidden="true" />
-      </div>
+      <PortadaFondo />
       <Header />
       <h1>Cada <b>Tramo</b> te acerca a tu <b>Norte.</b></h1>
       <div className="hero-panel">
-        <p className="hero-panel-eyebrow">ARQUITECTURA · BIM · VISUALIZACIÓN</p>
+        <p className="hero-panel-eyebrow">ARQUITECTURA · BIM &amp; INGENIERÍA · ACADEMIA</p>
         <p>Diseñamos, modelamos y coordinamos tu proyecto desde Antofagasta.</p>
         <div className="hero-panel-botones">
           <a className="boton" href="#contacto">Cotizar proyecto</a>
