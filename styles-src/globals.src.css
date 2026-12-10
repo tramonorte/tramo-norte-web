@@ -181,8 +181,8 @@ html { scroll-padding-top: 110u; }
 @keyframes acercar { from { scale: 1.12; } to { scale: 1; } }
 .hero-render.activa, .ceu-hero img { animation: acercar 2.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 .hero h1, .ceu-hero h1, .aca-texto, .ruleta h1 { animation: entrar 1.1s ease 0.35s both; }
-.js .servicios article { transition: opacity 0.9s ease var(--d, 0s), translate 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) var(--d, 0s), box-shadow 0.35s, transform 0.35s; }
-.servicios article:hover { transform: translateY(-8u); }
+.js .servicios-tarjeta { transition: opacity 0.9s ease var(--d, 0s), translate 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) var(--d, 0s), box-shadow 0.35s, transform 0.35s; }
+.servicios-tarjeta:hover { transform: translateY(-8u); }
 @media (prefers-reduced-motion: reduce) {
   .js .anim { opacity: 1; translate: none; transition: none; }
   .hero-render.activa, .ceu-hero img, .hero h1, .ceu-hero h1, .aca-texto, .ruleta h1 { animation: none; }
@@ -246,26 +246,34 @@ html { scroll-padding-top: 110u; }
 .servicios { position: relative; height: 768u; padding: 47u 55u 0; }
 .servicios h2 { font-size: 50.7u; font-weight: 400; letter-spacing: 0.06em; line-height: 1.18; }
 .servicios-fila { display: flex; gap: 62u; margin-top: 55u; }
-.servicios article {
+.servicios-tarjeta {
   position: relative; isolation: isolate; overflow: hidden;
   width: 377u; height: 545u; flex: none; padding: 45u 24u 0 26u; border-radius: 36u;
 }
-.servicios article::before {
+.servicios-tarjeta::before {
   content: ''; position: absolute; z-index: -1; width: 80%; aspect-ratio: 1; right: -24%; bottom: -22%; border-radius: 50%;
   background: radial-gradient(circle, rgba(var(--nube), 0.42), rgba(var(--nube), 0.12) 45%, transparent 70%); filter: blur(24px);
   transition: transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-.servicios article:nth-child(2)::before { right: auto; left: -26%; bottom: -30%; }
-.servicios article:nth-child(3)::before { bottom: auto; top: -24%; }
-.servicios article:hover::before { transform: scale(1.25); }
+.servicios-tarjeta:nth-child(2)::before { right: auto; left: -26%; bottom: -30%; }
+.servicios-tarjeta:nth-child(3)::before { bottom: auto; top: -24%; }
+.servicios-tarjeta:hover::before { transform: scale(1.25); }
 .servicios-n { display: block; font-size: 44u; letter-spacing: 0.05em; line-height: 1.14; color: var(--acento); }
 .servicios h3 { margin-top: 19u; min-height: 64u; font-size: 27.7u; font-weight: 400; letter-spacing: 0.06em; line-height: 1.14; }
 .servicios ul { margin-top: 58u; padding-left: 24u; font-size: 20u; font-weight: 300; letter-spacing: 0.01em; line-height: 1.75; }
 .servicios li::marker { font-size: 0.7em; }
 .servicios-ir { position: absolute; left: 26u; bottom: 34u; font-size: 15u; letter-spacing: 0.06em; color: inherit; text-decoration: none; border-bottom: 1px solid currentColor; padding-bottom: 2px; }
 .servicios-ir::after { content: ''; position: absolute; inset: -100vmax; }
-.servicios article { cursor: pointer; }
-.servicios article:has(.servicios-ir:focus-visible) { outline: 2px solid var(--acento); outline-offset: 3px; }
+.servicios-tarjeta { cursor: pointer; }
+.servicios-tarjeta:has(.servicios-ir:focus-visible) { outline: 2px solid var(--acento); outline-offset: 3px; }
+.servicios-cara { height: 100%; }
+.servicios-destino { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 26u 40u; color: #fff; background: #1c2026; }
+.servicios-destino img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.servicios-destino::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, rgba(14, 16, 19, 0.1), rgba(14, 16, 19, 0.75)); }
+.servicios-destino > *:not(img) { position: relative; z-index: 2; }
+.servicios-destino .servicios-n { color: #fff; opacity: 0.85; }
+.servicios-destino strong { margin-top: 10u; font-size: 30u; font-weight: 400; letter-spacing: 0.06em; }
+.servicios-destino em { margin-top: 8u; font-style: normal; font-size: 14u; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.8; }
 
 .contacto { position: relative; height: 830u; }
 .contacto-etiqueta { position: absolute; left: 84u; top: 70u; font-size: 13.3u; letter-spacing: 0.14em; color: var(--suave); }
@@ -558,7 +566,7 @@ html { scroll-padding-top: 110u; }
   .servicios { height: auto; padding: 30px 20px 44px; clear: both; }
   .servicios h2 { font-size: 36px; }
   .servicios-fila { flex-direction: column; gap: 22px; margin-top: 26px; }
-  .servicios article { width: 100%; height: auto; padding: 30px 24px 30px; border-radius: 30px; }
+  .servicios-tarjeta { width: 100%; height: auto; padding: 30px 24px 30px; border-radius: 30px; }
   .servicios-n { font-size: 36px; }
   .servicios h3 { min-height: 0; margin-top: 10px; font-size: 24px; }
   .servicios ul { margin-top: 20px; font-size: 17px; line-height: 1.8; }
