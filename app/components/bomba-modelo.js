@@ -6,14 +6,38 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 
 const NIVEL = { '200': 0, '250': 1, '300': 2, '350': 3, asb: 4 }
 
-// Colores por disciplina (modo modelación / coordinación)
-const COLOR_DISC = {
-  equipo: 0x3e4f62, motor: 0x5d6c7b, arq: 0xd8d2c8, est: 0x8d99a6, pip: 0xb89a7e, ele: 0xcbbd84, hva: 0xa3b7c8,
+// Acabados físicos (PBR) estilo modelo de ingeniería: inoxidable cepillado, acero pintado, carbono, galvanizado
+const ACABADO = {
+  inox: { color: 0xc9ced3, metalness: 0.88, roughness: 0.34, cepillado: true },
+  azul: { color: 0x2d4b6c, metalness: 0.32, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.4 },
+  carbono: { color: 0x5c636b, metalness: 0.62, roughness: 0.46 },
+  galv: { color: 0xadb4bb, metalness: 0.7, roughness: 0.5 },
+  amarillo: { color: 0xe0a91a, metalness: 0.05, roughness: 0.4, clearcoat: 0.45, clearcoatRoughness: 0.3 },
+  tablero: { color: 0xd6dade, metalness: 0.55, roughness: 0.36, cepillado: true },
+  perno: { color: 0x8c9399, metalness: 0.86, roughness: 0.36 },
+  goma: { color: 0x22262b, metalness: 0, roughness: 0.85 },
+  hormigon: { color: 0xdcd8d1, metalness: 0, roughness: 0.95 },
+  eje: { color: 0xd8dce0, metalness: 0.95, roughness: 0.16 },
+  volante: { color: 0x2f6db3, metalness: 0.2, roughness: 0.35, clearcoat: 0.5 },
+  verde: { color: 0x3f8a52, metalness: 0.1, roughness: 0.4 }, rojo: { color: 0xb3413a, metalness: 0.1, roughness: 0.4 },
+  dial: { color: 0xf2f2ef, metalness: 0.1, roughness: 0.3 }, aviso: { color: 0xf0c419, metalness: 0, roughness: 0.5 },
 }
-// Colores "reales" (renderizado)
-const COLOR_REAL = {
-  equipo: 0x24507e, motor: 0x6f7a84, arq: 0xbdb7ae, est: 0x5b6570, pip: 0x8f969c, ele: 0x9aa1a6, hva: 0xc7ccd0,
+// acabado por disciplina y por pieza
+const POR_DISC = { equipo: 'azul', motor: 'azul', est: 'carbono', pip: 'inox', ele: 'galv', hva: 'galv', arq: 'hormigon' }
+const POR_PIEZA = { perno: 'perno', anc: 'perno', tuerca: 'perno', eje: 'eje', acople: 'carbono', guarda: 'amarillo', rej: 'carbono', val: 'inox', volante: 'volante', band: 'galv', poste: 'galv', verde: 'verde', rojo: 'rojo', man: 'dial', junta: 'galv', can: 'carbono', pil: 'hormigon', grout: 'hormigon', placa: 'carbono', goma: 'goma', tablero: 'tablero', aviso: 'aviso', inox: 'inox' }
+export const LEYENDA_MATERIALES = [['inox', 'Acero inoxidable'], ['carbono', 'Acero al carbono'], ['azul', 'Acero pintado'], ['galv', 'Acero galvanizado'], ['amarillo', 'Plástico técnico'], ['tablero', 'Tablero eléctrico']].map(([k, t]) => ({ k, t, c: '#' + ACABADO[k].color.toString(16).padStart(6, '0') }))
+
+// textura de cepillado (líneas finas en un sentido) para el inoxidable
+let _cepillado = null
+function cepillado() {
+  if (_cepillado || typeof document === 'undefined') return _cepillado
+  const c = document.createElement('canvas'); c.width = 512; c.height = 64
+  const x = c.getContext('2d'); x.fillStyle = '#d0d0d0'; x.fillRect(0, 0, 512, 64)
+  for (let i = 0; i < 900; i++) { const v = 150 + Math.random() * 105 | 0; x.fillStyle = `rgba(${v},${v},${v},0.5)`; x.fillRect(Math.random() * 512, Math.random() * 64, 40 + Math.random() * 220, 1) }
+  _cepillado = new THREE.CanvasTexture(c); _cepillado.wrapS = _cepillado.wrapT = THREE.RepeatWrapping; _cepillado.repeat.set(2, 6)
+  return _cepillado
 }
+const CONTORNO = new THREE.LineBasicMaterial({ color: 0x1b2430, transparent: true, opacity: 0.42 })
 
 export function construir(opts) {
   const { lod = '300', disc = [], trab = [] } = opts
@@ -28,35 +52,36 @@ export function construir(opts) {
   const cache = {}
   const material = (clave, extra = {}) => {
     const activa = disc.includes(clave === 'equipo' || clave === 'motor' ? 'mec' : clave)
-    const id = clave + (activa ? '1' : '0') + (extra.id || '')
+    const ac = extra.ac || POR_PIEZA[extra.id] || POR_DISC[clave] || 'carbono'
+    const id = clave + (activa ? '1' : '0') + ac + (n === 0 ? 'e' : '')
     if (cache[id]) return cache[id]
     let m
+    const A = ACABADO[ac]
     if (!activa) {
       m = new THREE.MeshStandardMaterial({ color: 0xb9c3cc, transparent: true, opacity: 0.13, roughness: 0.2, metalness: 0, depthWrite: false })
     } else if (n === 0) {
-      m = new THREE.MeshStandardMaterial({ color: (render ? COLOR_REAL : COLOR_DISC)[clave], roughness: 0.85, flatShading: true, transparent: true, opacity: 0.92 })
+      m = new THREE.MeshStandardMaterial({ color: A.color, roughness: 0.85, metalness: 0.1, flatShading: true, transparent: true, opacity: 0.92 })
     } else {
-      const c = extra.color ?? (render ? COLOR_REAL : COLOR_DISC)[clave]
-      const metal = ['equipo', 'motor', 'est', 'pip', 'ele', 'hva'].includes(clave)
       m = new THREE.MeshPhysicalMaterial({
-        color: c,
-        roughness: extra.rough ?? (clave === 'arq' ? 0.92 : render ? 0.38 : 0.55),
-        metalness: extra.metal ?? (metal ? (render ? 0.55 : 0.25) : 0),
-        clearcoat: render && (clave === 'equipo' || clave === 'motor') ? 0.8 : 0,
-        clearcoatRoughness: 0.25,
-        flatShading: n === 1,
+        color: A.color, metalness: A.metalness, roughness: A.roughness,
+        clearcoat: A.clearcoat || 0, clearcoatRoughness: A.clearcoatRoughness ?? 0.3,
+        envMapIntensity: 1.0, flatShading: n === 1,
       })
-      // Arquitectura en modo técnico: hormigón translúcido para leer la grilla y el equipo
-      if (clave === 'arq' && !render) { m.transparent = true; m.opacity = 0.42; m.depthWrite = false }
+      if (A.cepillado && n >= 2) { m.roughnessMap = cepillado(); m.roughness = Math.min(1, A.roughness * 1.35) }
+      if (ac === 'hormigon' && !render) { m.transparent = true; m.opacity = 0.42; m.depthWrite = false }
     }
     m.userData.activa = activa
+    m.userData.sombra = activa && clave !== 'arq' && clave !== 'hva'
     cache[id] = m
     return m
   }
   const malla = (geo, clave, extra) => {
     const m = new THREE.Mesh(geo, material(clave, extra))
-    m.castShadow = m.receiveShadow = render && m.material.userData.activa
-    if (m.material.userData.activa) solidos.push(m)
+    if (m.material.userData.activa) {
+      solidos.push(m)
+      if (m.material.userData.sombra) m.layers.enable(2) // proyecta sombra de contacto
+      if (n >= 1 && !m.material.transparent) { const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), CONTORNO); m.add(e) } // contornos tipo CAD
+    }
     raiz.add(m)
     return m
   }
@@ -74,25 +99,43 @@ export function construir(opts) {
     const m = malla(new THREE.BoxGeometry(w, h, d), clave, extra)
     m.position.set(x, y, z); return m
   }
-  // Brida con pernos: eje 'x' o 'y'
+  // Brida con cuello soldable, empaquetadura, soldadura y pernos con tuercas: eje 'x' o 'y'
+  const enEje = (g, x, y, z, eje) => { if (eje === 'x') g.rotateZ(Math.PI / 2); g.translate(x, y, z); return g }
+  const tuerca = (r = 0.026, h = 0.022) => cil(r, r, h, 6)
   const brida = (r, x, y, z, eje, clave = 'pip') => {
-    const g = cil(r * 1.75, r * 1.75, 0.045)
-    const m = malla(g, clave)
-    if (eje === 'x') m.rotation.z = Math.PI / 2
-    m.position.set(x, y, z)
+    const R = r * 1.75
+    if (n < 2) { const m = malla(enEje(cil(R, R, 0.045), x, y, z, eje), clave); return m }
+    const e = 0.032, gj = 0.006
+    const cara = []
+    ;[-1, 1].forEach((sg) => {
+      cara.push(enEje(cil(R, R, e).translate(0, sg * (e / 2 + gj / 2), 0), x, y, z, eje))
+      cara.push(enEje(cil(r * 1.04, R * 0.62, 0.07).rotateX(sg > 0 ? 0 : Math.PI).translate(0, sg * (e + gj / 2 + 0.035), 0), x, y, z, eje)) // cuello
+    })
+    const m = malla(mergeGeometries(cara), clave)
+    malla(enEje(cil(R * 0.82, R * 0.82, gj + 0.002), x, y, z, eje), clave, { id: 'goma' }) // empaquetadura
     if (n >= 3) {
-      const pernos = []
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2 + Math.PI / 8
-        const b = cil(0.014, 0.014, 0.1, 6)
-        const u = Math.cos(a) * r * 1.45, v = Math.sin(a) * r * 1.45
-        if (eje === 'x') { b.rotateZ(Math.PI / 2); b.translate(x, y + u, z + v) } else { b.translate(x + u, y, z + v) }
-        pernos.push(b)
+      const sold = []
+      ;[-1, 1].forEach((sg) => sold.push(enEje(new THREE.TorusGeometry(r * 1.05, 0.007, 6, 40).rotateX(Math.PI / 2).translate(0, sg * (e + gj / 2 + 0.07), 0), x, y, z, eje)))
+      malla(mergeGeometries(sold), clave, { ac: 'inox' })
+      const pz = []
+      const nb = 8
+      for (let i = 0; i < nb; i++) {
+        const a = (i / nb) * Math.PI * 2 + Math.PI / nb, u = Math.cos(a) * R * 0.8, v = Math.sin(a) * R * 0.8
+        pz.push(enEje(cil(0.012, 0.012, 2 * e + gj + 0.07, 8).translate(u, 0, v), x, y, z, eje))
+        ;[-1, 1].forEach((sg) => pz.push(enEje(tuerca().translate(u, sg * (e + gj / 2 + 0.011), v), x, y, z, eje)))
       }
-      malla(mergeGeometries(pernos), clave, { id: 'perno', color: 0x55595e, metal: 0.8, rough: 0.35 })
+      malla(mergeGeometries(pz), clave, { id: 'tuerca' })
     }
     return m
   }
+  // corona de tuercas sobre una cara circular con eje X
+  const coronaX = (rad, x, y, z, k, clave) => {
+    const g = []
+    for (let i = 0; i < k; i++) { const a = (i / k) * Math.PI * 2; g.push(tuerca(0.022, 0.02).rotateZ(Math.PI / 2).translate(x, y + Math.cos(a) * rad, z + Math.sin(a) * rad)) }
+    malla(mergeGeometries(g), clave, { id: 'tuerca' })
+  }
+  // tuercas sobre un plano horizontal
+  const tuercasY = (pts, y, clave) => malla(mergeGeometries(pts.map(([px, pz]) => tuerca(0.024, 0.026).translate(px, y + 0.013, pz))), clave, { id: 'tuerca' })
 
   // ---------------- ARQ: losa, muro y canaleta ----------------
   const losa = caja(7, 0.16, 4.2, 0.1, -0.08, 0, 'arq')
@@ -127,10 +170,13 @@ export function construir(opts) {
     cruces.forEach((x) => { const g = viga(0.92); g.translate(x, H0, -0.46); malla(g, 'est') })
     caja(3.4, 0.022, 1.2, 0.35, yTop - 0.011, 0, 'est', { id: 'placa', rough: 0.6 })
     if (n >= 3) {
+      // orejas de izaje y placas de anclaje
+      ;[-1.32, 2.02].forEach((x) => [-0.62, 0.62].forEach((z) => caja(0.12, 0.1, 0.02, x, yTop - 0.07, z, 'est')))
+      ;[-1.25, 0.35, 1.95].forEach((x) => [-0.61, 0.61].forEach((z) => caja(0.18, 0.012, 0.16, x, H0 + 0.006, z, 'est', { id: 'placa' })))
       // pernos de anclaje con tuerca hexagonal
       ;[-1.25, 0.35, 1.95].forEach((x) => [-0.52, 0.52].forEach((z) => {
         cilY(0.016, 0.16, x, H0 + 0.08, z + (z > 0 ? 0.09 : -0.09), 'est', { id: 'anc', color: 0x4c5056, metal: 0.8 })
-        cilY(0.034, 0.03, x, H0 + 0.035, z + (z > 0 ? 0.09 : -0.09), 'est', { id: 'anc', color: 0x4c5056, metal: 0.8 }).geometry = cil(0.034, 0.034, 0.03, 6)
+        malla(tuerca(0.034, 0.03).translate(x, H0 + 0.035, z + (z > 0 ? 0.09 : -0.09)), 'est', { id: 'anc' })
       }))
     }
   }
@@ -175,7 +221,7 @@ export function construir(opts) {
     // marco de rodamientos
     cilX(0.14, 0.62, xV + 0.48, yEje, 0, 'equipo', undefined, 0.17)
     if (n >= 2) {
-      for (let i = 0; i < 6; i++) { const r = caja(0.5, 0.03, 0.03, xV + 0.48, yEje, 0, 'equipo'); r.rotation.x = (i / 6) * Math.PI; r.position.y = yEje; r.scale.y = 1; r.geometry = new THREE.BoxGeometry(0.5, 0.36, 0.022) }
+      for (let i = 0; i < 6; i++) { const r = caja(0.5, 0.36, 0.022, xV + 0.48, yEje, 0, 'equipo'); r.rotation.x = (i / 6) * Math.PI }
       cilX(0.19, 0.06, xV + 0.2, yEje, 0, 'equipo')
       // patas de la bomba
       caja(0.12, yEje - yTop - 0.1, 0.5, xV, (yEje + yTop - 0.1) / 2 - 0.05, 0, 'equipo')
@@ -187,6 +233,10 @@ export function construir(opts) {
       // drenaje y venteo
       cilY(0.02, 0.08, xV, yEje - 0.5, 0, 'equipo')
       cilY(0.02, 0.08, xV + 0.1, yEje + 0.36, -0.05, 'equipo')
+    }
+    if (n >= 3) {
+      coronaX(0.3, xV + 0.16, yEje, 0, 14, 'equipo') // pernos de la tapa de la carcasa
+      tuercasY([[xV - 0.03, -0.2], [xV - 0.03, 0.2], [xV + 0.62, -0.13], [xV + 0.62, 0.13]], yTop, 'equipo') // patas de la bomba
     }
     // bridas de la bomba (piping)
     brida(0.16, xV - 0.42, yEje, 0, 'x')
@@ -235,8 +285,11 @@ export function construir(opts) {
       if (n >= 3) {
         const oreja = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.014, 8, 20), material('motor'))
         oreja.position.set((xM0 + xM1) / 2 - 0.25, yEje + rM + 0.08, 0); raiz.add(oreja)
+        const oreja2 = oreja.clone(); oreja2.position.x += 0.55; raiz.add(oreja2)
+        ;[oreja, oreja2].forEach((o) => { cilY(0.016, 0.06, o.position.x, yEje + rM + 0.025, 0, 'motor', { id: 'perno' }) })
+        tuercasY([[xM0 + 0.15, -0.24], [xM0 + 0.15, 0.24], [xM1 - 0.15, -0.24], [xM1 - 0.15, 0.24]], yTop, 'motor')
         // placa de características
-        caja(0.18, 0.11, 0.005, (xM0 + xM1) / 2 + 0.1, yEje + 0.05, rM + 0.06, 'motor', { id: 'placa', color: 0xc9ccd0, metal: 0.9, rough: 0.2 })
+        caja(0.18, 0.11, 0.005, (xM0 + xM1) / 2 + 0.1, yEje + 0.05, rM + 0.06, 'motor', { id: 'placa', ac: 'inox' })
       }
     } else {
       cilX(rM + 0.02, 0.2, xM1 + 0.1, yEje, 0, 'motor')
@@ -244,10 +297,24 @@ export function construir(opts) {
   }
 
   // ---------------- ELE: caja de conexión, conduit y botonera ----------------
-  caja(0.26, 0.2, 0.26, (xM0 + xM1) / 2 + 0.05, yEje + rM + 0.12, 0, 'ele')
+  const xB = (xM0 + xM1) / 2 + 0.05
+  caja(0.26, 0.2, 0.26, xB, yEje + rM + 0.12, 0, 'ele', { id: 'carbono', ac: 'azul' })
+  if (n >= 3) {
+    caja(0.28, 0.025, 0.28, xB, yEje + rM + 0.233, 0, 'ele', { ac: 'azul' })
+    tuercasY([[xB - 0.12, -0.12], [xB + 0.12, -0.12], [xB - 0.12, 0.12], [xB + 0.12, 0.12]], yEje + rM + 0.235, 'ele')
+  }
   if (n >= 1) {
-    cilY(0.04, 1.4, 2.9, 0.7, 1.15, 'ele', { id: 'poste', color: 0x6b7178 })
-    caja(0.32, 0.42, 0.18, 2.9, 1.45, 1.15, 'ele')
+    caja(0.08, 1.26, 0.08, 2.9, 0.63 + 0.02, 1.15, 'ele', { id: 'poste' })
+    caja(0.24, 0.02, 0.24, 2.9, 0.01, 1.15, 'ele', { id: 'poste' })
+    caja(0.34, 0.44, 0.2, 2.9, 1.45, 1.15, 'ele', { id: 'tablero' })
+    if (n >= 3) {
+      tuercasY([[2.81, 1.06], [2.99, 1.06], [2.81, 1.24], [2.99, 1.24]], 0.02, 'ele')
+      caja(0.31, 0.41, 0.012, 2.9, 1.45, 1.256, 'ele', { id: 'tablero' }) // puerta
+      caja(0.02, 0.07, 0.03, 3.03, 1.45, 1.27, 'ele', { id: 'perno' }) // manilla
+      ;[1.3, 1.6].forEach((y) => cilY(0.008, 0.05, 2.75, y, 1.26, 'ele', { id: 'perno' })) // bisagras
+      const tri = new THREE.Shape(); tri.moveTo(-0.035, 0); tri.lineTo(0.035, 0); tri.lineTo(0, 0.06); tri.closePath()
+      const av = malla(new THREE.ShapeGeometry(tri), 'ele', { id: 'aviso' }); av.position.set(2.9, 1.56, 1.2635)
+    }
   }
   if (n >= 2) {
     const ruta = new THREE.CatmullRomCurve3([
@@ -259,8 +326,8 @@ export function construir(opts) {
     malla(new THREE.TubeGeometry(ruta, 40, 0.022, 10, false), 'ele')
     if (n >= 3) {
       // pulsadores
-      cilX(0.03, 0.04, 2.9, 1.52, 1.25, 'ele', { id: 'verde', color: 0x4f8a5b }).rotation.set(Math.PI / 2, 0, 0)
-      cilX(0.03, 0.04, 2.9, 1.4, 1.25, 'ele', { id: 'rojo', color: 0xa8443d }).rotation.set(Math.PI / 2, 0, 0)
+      cilX(0.026, 0.04, 2.84, 1.36, 1.27, 'ele', { id: 'verde' }).rotation.set(Math.PI / 2, 0, 0)
+      cilX(0.026, 0.04, 2.96, 1.36, 1.27, 'ele', { id: 'rojo' }).rotation.set(Math.PI / 2, 0, 0)
       // escalerilla portaconductores
       ;[-0.1, 0.1].forEach((dz) => caja(5.4, 0.06, 0.012, 0.1, 3.05, -1.4 + dz, 'ele', { id: 'band', color: 0x9aa0a6, metal: 0.8 }))
       for (let i = 0; i < 18; i++) caja(0.02, 0.012, 0.2, -2.5 + i * 0.3, 3.03, -1.4, 'ele', { id: 'band', color: 0x9aa0a6, metal: 0.8 })
