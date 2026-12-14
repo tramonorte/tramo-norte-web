@@ -2,6 +2,7 @@
 // Anónimo: un identificador al azar por navegador, sin IP ni datos personales.
 // Registra: página vista, segundos en la página, clics de contacto (WhatsApp, correo, teléfono, formularios),
 // y de dónde llega (sitio de origen y parámetros utm_ de las campañas).
+// Con sesión iniciada en BIM-SIMU/TN4D se liga a la cuenta y registra también las acciones en el simulador.
 // ?nocontar en cualquier URL deja de contar este navegador (para no contarse a uno mismo); ?contar lo vuelve a activar.
 (function () {
   try {
@@ -32,7 +33,16 @@
     }
     var enviar = function (d) {
       var o = {}; for (var k in base) o[k] = base[k]; for (var k2 in d) o[k2] = d[k2]
-      try { fetch(URL_RPC, { method: 'POST', keepalive: true, headers: { apikey: CLAVE, 'Content-Type': 'application/json' }, body: JSON.stringify({ d: o }) }).catch(function () {}) } catch (e) {}
+      var h = { apikey: CLAVE, 'Content-Type': 'application/json' }, tk = sesion()
+      if (tk) h.Authorization = 'Bearer ' + tk
+      try { fetch(URL_RPC, { method: 'POST', keepalive: true, headers: h, body: JSON.stringify({ d: o }) }).catch(function () {}) } catch (e) {}
+    }
+    // Si la persona inició sesión en BIM-SIMU o TN4D, la visita queda ligada a su cuenta (solo con un token vigente).
+    var sesion = function () {
+      try {
+        var s = JSON.parse(ls.getItem('sb-yiecgetpzviincgfgxyo-auth-token') || 'null'); s = s && (s.currentSession || s)
+        return s && s.access_token && s.expires_at * 1000 > Date.now() + 30000 ? s.access_token : ''
+      } catch (e) { return '' }
     }
     var ruta = function () { return location.pathname.replace(/index\.html$/, '').replace(/(.)\/$/, '$1') || '/' }
 
@@ -57,6 +67,8 @@
     var envolver = function (n) { var f = history[n]; history[n] = function () { var r = f.apply(this, arguments); setTimeout(abrir, 50); return r } }
     envolver('pushState'); envolver('replaceState'); addEventListener('popstate', function () { setTimeout(abrir, 50) })
     abrir()
+    // acciones dentro de las herramientas (ej. botones del simulador)
+    window.tnVisita = function (detalle, r) { enviar({ tipo: 'accion', ruta: r || ruta(), detalle: String(detalle || '').slice(0, 120) }) }
 
     // contactos: WhatsApp, correo, teléfono y envío de formularios
     document.addEventListener('click', function (e) {
@@ -65,7 +77,8 @@
       if (det) enviar({ tipo: 'contacto', ruta: ruta(), detalle: det })
     }, true)
     document.addEventListener('submit', function (e) {
-      var f = e.target, n = (f.getAttribute('aria-label') || f.getAttribute('name') || f.className || 'formulario').toString().slice(0, 60)
+      var f = e.target; if (f.hasAttribute && f.hasAttribute('data-nocontacto')) return
+      var n = (f.getAttribute('aria-label') || f.getAttribute('name') || f.className || 'formulario').toString().slice(0, 60)
       enviar({ tipo: 'contacto', ruta: ruta(), detalle: 'formulario: ' + n })
     }, true)
     // los botones que abren WhatsApp por código (window.open) también cuentan
