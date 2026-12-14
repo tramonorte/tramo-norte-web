@@ -156,7 +156,8 @@ export function iniciar({ usuario, guardar }) {
       // modelo
       const prog = $('prog'); prog.hidden = false; prog.textContent = 'Cargando el pipe rack…';
       const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
-      const gl = await new Promise((res, rej) => loader.load(MODELO.url, res, e => { if (e.total) prog.textContent = `Cargando el pipe rack ${Math.round(e.loaded / e.total * 100)} %`; }, rej));
+      const url = await (window.TN_GLB || MODELO.url);
+      const gl = await new Promise((res, rej) => loader.load(url, res, e => { if (e.total) prog.textContent = `Cargando el pipe rack ${Math.round(e.loaded / e.total * 100)} %`; }, rej));
       const wrap = new THREE.Group(); wrap.add(gl.scene); wrap.position.set(PL.x, MESETA + pad.off, PL.z); wrap.rotation.y = MODELO.rot; scene.add(wrap); wrap.updateMatrixWorld(true);
       const caja = new THREE.Box3(), b = new THREE.Box3();
       gl.scene.traverse(o => {
