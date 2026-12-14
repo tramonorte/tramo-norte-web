@@ -7,7 +7,6 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { buildRack, DISC } from '../rack.js';
 import { trabajador, camioneta, dron, torreLuz } from './avatares.js';
-import { buildPlanta } from './planta.js';
 
 const $ = id => document.getElementById(id);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -19,9 +18,10 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 
 // ---------- distribución de la faena (metros) ----------
 const PISO = 148;                 // radio útil del fondo del rajo
-const PALA_POS = V(-34, 0, -8), PALA_ROT = .55;
+const MESETA = 84, PL = V(0, MESETA, -400); // pipe rack real (modelo Revit) en la meseta, al norte del rajo
+const MODELO = { url: '../models/piperack01.glb', suelo: '../models/piperack01.suelo.json', rot: Math.PI / 2, margen: 26 };
+const PALA_POS = V(-60, MESETA, -318), PALA_ROT = 1.9; // al costado del pipe rack, al mismo nivel de suelo (meseta)
 const RACK_POS = V(44, 0, -22);
-const MESETA = 84, PL = V(0, MESETA, -320); // la planta de procesos está en la meseta, al norte del rajo
 const INICIO = { pos: V(2, 0, 62), yaw: 0, pitch: -.03 };
 const ALTURA = { pie: 1.7, auto: 2.3 };
 const ASIENTO = V(-.42, 1.72, -.5); // ojo del conductor dentro de la camioneta
@@ -76,7 +76,9 @@ export function iniciar({ usuario, guardar }) {
   // bancos del rajo: 7 bancos de 12 m de alto con bermas de 10 m
   const perfil = [new THREE.Vector2(PISO + 6, 0)]; { let r = PISO + 6, y = 0; for (let i = 0; i < 7; i++) { r += 6; y += 12; perfil.push(new THREE.Vector2(r, y)); r += 10; perfil.push(new THREE.Vector2(r, y)); } perfil.push(new THREE.Vector2(r + 900, y)); }
   const RT = perfil[perfil.length - 2].x + 2; // borde superior del rajo
-  const bancos = new THREE.Mesh(new THREE.LatheGeometry(perfil, 180), matTierra(90, 12, 0xd9cbb2));
+  const geoBancos = new THREE.LatheGeometry(perfil, 180); { // textura proyectada en planta (sin rayas radiales en la meseta)
+    const p = geoBancos.attributes.position, uv = geoBancos.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + p.getY(i) * .5) / 14, (p.getZ(i) + p.getY(i) * .5) / 14); }
+  const bancos = new THREE.Mesh(geoBancos, matTierra(1, 1, 0xd9cbb2));
   bancos.material.side = THREE.DoubleSide; bancos.receiveShadow = true; bancos.userData.suelo = 'Talud del rajo'; scene.add(bancos); suelos.push(bancos);
   // camino de acarreo con pretiles
   const camino = new THREE.Mesh(new THREE.PlaneGeometry(14, PISO * 2 + 8).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x9a8d7a, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }));
@@ -107,10 +109,10 @@ export function iniciar({ usuario, guardar }) {
   const AUTO = { pos: V(10, 0, 66), yaw: 0, vel: 0 }; // la camioneta queda estacionada donde la dejas
   const torres = [[-12, 20, 2.6], [60, 6, -2.2], [16, -60, 3.6], [-70, -40, .8]].map(([x, z, r]) => { const t = torreLuz(); t.position.set(x, 0, z); t.rotation.y = r; scene.add(t); return t; });
   let focos = false, focosAuto = true, baliza = true;
-  // planta de procesos
-  const planta = buildPlanta(); planta.grupo.position.copy(PL); scene.add(planta.grupo); planta.grupo.updateMatrixWorld(true);
-  planta.suelos.forEach(m => suelos.push(m));
-  planta.torres.forEach(([x, z], i) => { const t = torreLuz(); t.position.set(PL.x + x, MESETA, PL.z + z); t.rotation.y = i * 1.3; scene.add(t); torres.push(t); });
+  // pipe rack real: se carga aparte (modelo Revit convertido); aquí solo su terreno y las torres de luz
+  const planta = { equipos: [], huellas: [], col: [] };
+  let pad = null; // terreno bajo el modelo: alturas del sitio real, con taludes hacia la meseta
+  [[-200, -352], [-60, -352], [80, -352], [-120, -450], [40, -450], [190, -420]].forEach(([x, z], i) => { const t = torreLuz(); t.position.set(x, MESETA, z); t.rotation.y = i * 1.3 + 1; scene.add(t); torres.push(t); });
 
   // ---------- piezas (todo lo que se puede identificar, medir, ocultar y aislar) ----------
   const piezas = [];
@@ -126,16 +128,56 @@ export function iniciar({ usuario, guardar }) {
     conjuntos.rack = { caja, nombre: 'Pipe rack y sala de bombas' };
     persona(caja.max.x + 3, caja.max.z - 4, -1.2, 0xff7a1a); persona(caja.min.x - 2, caja.min.z + 6, .6, 0xc8e62c);
   }
-  {
-    const total = new THREE.Box3();
-    for (const eq of planta.equipos) {
-      eq.caja.translate(PL); total.union(eq.caja);
-      for (let i = 0; i < eq.col.length; i += 4) { eq.col[i] += PL.x; eq.col[i + 1] += PL.z; eq.col[i + 2] += PL.x; eq.col[i + 3] += PL.z; }
-      eq.meshes.forEach(m => piezas.push(m));
-    }
-    conjuntos.planta = { caja: total, nombre: 'Planta de procesos', lejos: 2000 };
-    for (const eq of planta.equipos) if (!/Rieles|Cañería/.test(eq.nombre)) conjuntos['eq' + equiposEti.length] = equiposEti[equiposEti.length] = { caja: eq.caja, nombre: eq.nombre, lejos: 140, alto: 3 };
-    persona(PL.x + 30, PL.z - 40, 1, 0xff7a1a); persona(PL.x - 110, PL.z - 70, -1.4, 0xc8e62c); persona(PL.x + 85, PL.z - 240, 2.2, 0xff7a1a);
+  // ---------- pipe rack real (modelo Revit → glTF comprimido) ----------
+  const padLocal = (x, z) => { const dx = x - PL.x, dz = z - PL.z, c = Math.cos(MODELO.rot), s = Math.sin(MODELO.rot); return [dx * c - dz * s, dx * s + dz * c]; };
+  function padH(x, z) { // altura del terreno del modelo sobre la meseta, o null fuera de él
+    if (!pad) return null; const [lx, lz] = padLocal(x, z), g = pad.g;
+    const ox = Math.max(g.x0 - lx, 0, lx - (g.x0 + (g.nx - 1) * g.cell)), oz = Math.max(g.z0 - lz, 0, lz - (g.z0 + (g.nz - 1) * g.cell)), fuera = Math.hypot(ox, oz);
+    if (fuera >= MODELO.margen) return null;
+    const fx = Math.min(g.nx - 1.001, Math.max(0, (lx - g.x0) / g.cell)), fz = Math.min(g.nz - 1.001, Math.max(0, (lz - g.z0) / g.cell)), ix = fx | 0, iz = fz | 0, tx = fx - ix, tz = fz - iz, Y = (a, b) => g.y[b * g.nx + a];
+    const h = (Y(ix, iz) * (1 - tx) + Y(ix + 1, iz) * tx) * (1 - tz) + (Y(ix, iz + 1) * (1 - tx) + Y(ix + 1, iz + 1) * tx) * tz + pad.off;
+    const t = fuera / MODELO.margen; return h * (1 - t * t * (3 - 2 * t));
+  }
+  let modeloListo = false;
+  async function cargarModelo() {
+    try {
+      const g = await (await fetch(MODELO.suelo)).json();
+      pad = { g, off: 0 }; // 0 = nivel de la meseta (el rack y la pala quedan en el mismo suelo)
+      // malla del terreno (en coordenadas del modelo), con taludes hasta la meseta
+      const cell = 4, m = 60, x0 = g.x0 - m, z0 = g.z0 - m, W = (g.nx - 1) * g.cell + 2 * m, L = (g.nz - 1) * g.cell + 2 * m, nx = Math.ceil(W / cell), nz = Math.ceil(L / cell);
+      const geo = new THREE.PlaneGeometry(W, L, nx, nz).rotateX(-Math.PI / 2), pos = geo.attributes.position, c = Math.cos(MODELO.rot), s = Math.sin(MODELO.rot);
+      for (let i = 0; i < pos.count; i++) {
+        const lx = pos.getX(i) + x0 + W / 2, lz = pos.getZ(i) + z0 + L / 2, wx = PL.x + lx * c + lz * s, wz = PL.z - lx * s + lz * c;
+        pos.setXYZ(i, lx, (padH(wx, wz) ?? 0) + .04, lz);
+      }
+      geo.computeVertexNormals();
+      const suelo = new THREE.Mesh(geo, matTierra(W / 12, L / 12, 0xd6c8ae)); suelo.material.polygonOffset = true; suelo.material.polygonOffsetFactor = -1;
+      suelo.position.copy(PL); suelo.rotation.y = MODELO.rot; suelo.receiveShadow = true; suelo.userData.suelo = 'Terreno del pipe rack'; scene.add(suelo); suelos.push(suelo);
+      // modelo
+      const prog = $('prog'); prog.hidden = false; prog.textContent = 'Cargando el pipe rack…';
+      const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+      const gl = await new Promise((res, rej) => loader.load(MODELO.url, res, e => { if (e.total) prog.textContent = `Cargando el pipe rack ${Math.round(e.loaded / e.total * 100)} %`; }, rej));
+      const wrap = new THREE.Group(); wrap.add(gl.scene); wrap.position.set(PL.x, MESETA + pad.off, PL.z); wrap.rotation.y = MODELO.rot; scene.add(wrap); wrap.updateMatrixWorld(true);
+      const caja = new THREE.Box3(), b = new THREE.Box3();
+      gl.scene.traverse(o => {
+        if (!o.isMesh) return;
+        // cada pieza con su propio material (para resaltarla sola), compartido por tipo hasta que se toca
+        const lab = (o.name || o.parent?.name || '').split(' · ')[0] || 'Pieza';
+        o.material.side = THREE.DoubleSide; o.castShadow = o.receiveShadow = true;
+        o.userData = { grupo: 'modelo', label: lab, base: o.material.color.clone() };
+        o.material = o.material.clone();
+        piezas.push(o); b.setFromObject(o); caja.union(b);
+        // colisiones a la altura de una persona sobre el terreno real (sin los marcos ni tuberías largas)
+        const sz = b.getSize(V()), gy = sueloEn((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2);
+        if (b.max.y > gy + .35 && b.min.y < gy + 2.6 && Math.max(sz.x, sz.z) < 6 && Math.max(sz.x, sz.z) > .05) planta.col.push(b.min.x, b.min.z, b.max.x, b.max.z);
+      });
+      conjuntos.planta = { caja, nombre: 'Pipe rack · modelo Revit', lejos: 2000 };
+      persona(PL.x - 150, PL.z + 72, 1, 0xff7a1a); persona(PL.x + 40, PL.z + 70, -1.4, 0xc8e62c); persona(PL.x - 200, PL.z + 66, 2.2, 0xff7a1a);
+      modeloListo = true; prog.hidden = true; rehacerSolidos(); armarEtiquetas();
+      if (rayosX) ponerRayos(true);
+      if (corte.on) aplicarCorte();
+      if (!palaLista) cargarPala();
+    } catch (e) { console.error(e); $('prog').textContent = 'No se pudo cargar el pipe rack. Recarga la página para reintentar.'; if (!palaLista) cargarPala(); }
   }
   // pala: se carga aparte (16 MB)
   const PAL = [
@@ -214,10 +256,11 @@ export function iniciar({ usuario, guardar }) {
   let solidos = new Float32Array(0);
   function rehacerSolidos() {
     const arr = [], b = new THREE.Box3();
-    for (const eq of planta.equipos) if (eq.meshes.some(m => m.visible)) for (const x of eq.col) arr.push(x);
+    for (const x of planta.col) arr.push(x);
     for (const m of piezas) {
-      if (!m.visible || m.userData.vidrio || m.userData.grupo === 'planta') continue; b.setFromObject(m);
-      if (b.max.y < .35 || b.min.y > 2.6) continue;
+      if (!m.visible || m.userData.vidrio || m.userData.grupo === 'modelo') continue; b.setFromObject(m);
+      const gy = sueloEn((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2);
+      if (b.max.y < gy + .35 || b.min.y > gy + 2.6) continue;
       const s = b.getSize(V()); if (Math.min(s.x, s.z) < .03 && Math.max(s.x, s.z) < .3) continue;
       arr.push(b.min.x, b.min.z, b.max.x, b.max.z);
     }
@@ -287,13 +330,13 @@ export function iniciar({ usuario, guardar }) {
       const sp = rapido ? 32 : 12, up = tecla('KeyE', 'Space') - tecla('KeyQ', 'KeyC') + alt.v;
       P.pos.addScaledVector(v, sp * dt); P.pos.y = Math.max(.8, Math.min(260, P.pos.y + up * (rapido ? 16 : 7) * dt));
       const R = Math.hypot(P.pos.x, P.pos.z); if (R > 900) { P.pos.x *= 900 / R; P.pos.z *= 900 / R; }
-      if (R > PISO) { const t = terrenoEn(R); if (P.pos.y < t + 1) P.pos.y = t + 1; }
+      if (R > PISO) { const t = sueloEn(P.pos.x, P.pos.z); if (P.pos.y < t + 1) P.pos.y = t + 1; }
       P.vel = v.length() * sp;
     }
     if (P.modo !== 'dron') P.pos.y = sueloEn(P.pos.x, P.pos.z);
   }
   const zona = (x, z) => { const R = Math.hypot(x, z); return R < PISO ? 'rajo' : R > RT && R < 880 ? 'meseta' : null; };
-  const sueloEn = (x, z) => { const R = Math.hypot(x, z); return R <= PISO ? 0 : R >= RT ? MESETA : terrenoEn(R); };
+  const sueloEn = (x, z) => { const R = Math.hypot(x, z); return R <= PISO ? 0 : R >= RT ? MESETA + (padH(x, z) ?? 0) : terrenoEn(R); };
   function aZona(p) { const R = Math.hypot(p.x, p.z); if (!zona(p.x, p.z)) { if (R >= 880) p.setY(0).setLength(870); else p.setY(0).setLength(R - PISO < RT - R ? PISO - 2 : RT + 3); } p.y = sueloEn(p.x, p.z); return p; }
   function terrenoEn(R) { let y = 0; for (let i = 1; i < perfil.length; i++) { const a = perfil[i - 1], b = perfil[i]; if (R >= a.x && R <= b.x) return b.x === a.x ? b.y : a.y + (b.y - a.y) * (R - a.x) / (b.x - a.x); if (R > b.x) y = b.y; } return y; }
   const dirCam = (yaw, pitch) => V(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
@@ -395,7 +438,7 @@ export function iniciar({ usuario, guardar }) {
   }
   function infoPieza(m) {
     const b = new THREE.Box3(); conjuntoDe(m).forEach(x => b.expandByObject(x)); const s = b.getSize(V()), d = camera.position.distanceTo(b.getCenter(V()));
-    const k = m.userData.grupo === 'rack' ? `Pipe rack · ${DISC[m.userData.disc]?.name || ''}` : m.userData.grupo === 'planta' ? 'Planta de procesos' : 'Pala P&H 4100XPC';
+    const k = m.userData.grupo === 'rack' ? `Pipe rack · ${DISC[m.userData.disc]?.name || ''}` : m.userData.grupo === 'modelo' ? 'Pipe rack · modelo Revit' : 'Pala P&H 4100XPC';
     mostrarInfo(k, m.userData.label || 'Pieza', `${fmt(Math.max(s.x, s.z))} × ${fmt(Math.min(s.x, s.z))} × ${fmt(s.y)} m (largo × ancho × alto) · a ${fmt(d, 0)} m de ti`);
   }
   function mostrarInfo(k, t, p) { $('infoK').textContent = k; $('infoT').textContent = t; $('infoP').textContent = p; $('info').hidden = false; }
@@ -458,11 +501,11 @@ export function iniciar({ usuario, guardar }) {
   function irA(q) {
     let p1, y1, t1;
     if (q === 'general') { ponerModo('dron', true); p1 = V(0, 85, 150); y1 = 0; t1 = -.5; }
-    else if (q === 'planta') { p1 = V(-20, MESETA + (P.modo === 'dron' ? 45 : 0), PL.z + 12); y1 = 0; t1 = P.modo === 'dron' ? -.3 : .04; if (P.modo === 'auto') AUTO.pos.copy(p1); }
+    else if (q === 'planta') { p1 = V(-112, 0, PL.z + 12); p1.y = sueloEn(p1.x, p1.z) + (P.modo === 'dron' ? 30 : 0); y1 = -1.12; t1 = P.modo === 'dron' ? -.25 : .1; if (P.modo === 'auto') AUTO.pos.copy(p1); }
     else {
       const c = conjuntos[q]; if (!c) { aviso('La pala aún se está cargando.'); return; }
       const ctr = c.caja.getCenter(V()), s = c.caja.getSize(V()), dist = Math.max(s.x, s.z) * .75 + 10;
-      const dir = V(0 - ctr.x, 0, 62 - ctr.z).normalize(); p1 = ctr.clone().addScaledVector(dir, dist); p1.y = P.modo === 'dron' ? Math.max(8, s.y * .7) : 0; if (P.modo === 'auto') AUTO.pos.copy(p1);
+      const dir = V(0 - ctr.x, 0, 62 - ctr.z).normalize(); p1 = ctr.clone().addScaledVector(dir, dist); p1.y = sueloEn(p1.x, p1.z) + (P.modo === 'dron' ? Math.max(8, s.y * .7) : 0); if (P.modo === 'auto') AUTO.pos.copy(p1);
       if (P.modo !== 'dron') { while (choca(p1.x, p1.z, .6) && dist < 200) p1.addScaledVector(dir, 2); }
       const to = ctr.clone().sub(p1); y1 = Math.atan2(-to.x, -to.z); t1 = P.modo === 'dron' ? -.25 : .08;
     }
@@ -478,7 +521,7 @@ export function iniciar({ usuario, guardar }) {
     destino = { modo: P.modo === 'dron' ? 'pie' : P.modo, pos: P.pos.clone(), yaw: P.yaw, pitch: P.pitch, tercera: P.tercera };
     ponerModo('dron', true); P.tercera = false;
     const enPlanta = zona(destino.pos.x, destino.pos.z) === 'meseta';
-    viaje = { p0: P.pos.clone(), p1: enPlanta ? V(0, MESETA + 330, PL.z - 40) : V(0, 250, 70), y0: P.yaw, y1: 0, t0: P.pitch, t1: enPlanta ? -1.2 : -1.3, k: 0 };
+    viaje = { p0: P.pos.clone(), p1: enPlanta ? V(0, MESETA + 330, PL.z + 110) : V(0, 250, 70), y0: P.yaw, y1: 0, t0: P.pitch, t1: enPlanta ? -1.2 : -1.3, k: 0 };
     $('simu').classList.add('en-destino'); $('destino').hidden = false;
   }
   function salirDestino(volver) {
@@ -568,7 +611,7 @@ export function iniciar({ usuario, guardar }) {
   // ---------- mapa ----------
   const mc = $('mapaC'), mx = mc.getContext('2d'); let mapaT = 0;
   let ESC = 170, MC = V();
-  function vistaMapa() { if (zona(P.pos.x, P.pos.z) === 'meseta' || (P.modo === 'dron' && Math.hypot(P.pos.x, P.pos.z) > PISO + 40)) { ESC = 290; MC.set(0, 0, PL.z - 150); } else { ESC = 170; MC.set(0, 0, 0); } }
+  function vistaMapa() { if (zona(P.pos.x, P.pos.z) === 'meseta' || (P.modo === 'dron' && Math.hypot(P.pos.x, P.pos.z) > PISO + 40)) { ESC = 290; MC.set(0, 0, PL.z + 40); } else { ESC = 170; MC.set(0, 0, 0); } }
   function dibujarMapa() {
     vistaMapa();
     const W = mc.clientWidth, dpr = Math.min(devicePixelRatio, 2); if (mc.width !== W * dpr) { mc.width = mc.height = W * dpr; }
@@ -578,9 +621,7 @@ export function iniciar({ usuario, guardar }) {
     mx.strokeStyle = 'rgba(120,108,92,.5)'; mx.lineWidth = 1; mx.beginPath(); mx.arc(X(0), Z(0), RT * k, 0, 7); mx.stroke();
     mx.fillStyle = 'rgba(120,108,92,.45)'; mx.fillRect(X(-3), Z(-PISO), 14 * k, PISO * 2 * k);
     mx.fillStyle = 'rgba(160,140,115,.6)'; for (const [x, z, r] of acopios) { mx.beginPath(); mx.arc(X(x), Z(z), r * k, 0, 7); mx.fill(); }
-    mx.fillStyle = 'rgba(207,194,171,.7)'; mx.fillRect(X(PL.x - 280), Z(PL.z - 380), 560 * k, 400 * k);
-    for (const h of planta.huellas) { mx.fillStyle = h.color; const c = h.caja; mx.fillRect(X(c.min.x), Z(c.min.z), Math.max(1.5, (c.max.x - c.min.x) * k), Math.max(1.5, (c.max.z - c.min.z) * k)); }
-    for (const [q, col] of [['rack', '#c9a40f'], ['pala', '#1d1d1f']]) { const c = conjuntos[q]; if (!c) continue; mx.fillStyle = col; mx.fillRect(X(c.caja.min.x), Z(c.caja.min.z), (c.caja.max.x - c.caja.min.x) * k, (c.caja.max.z - c.caja.min.z) * k); }
+    for (const [q, col] of [['planta', '#4e6886'], ['rack', '#c9a40f'], ['pala', '#1d1d1f']]) { const c = conjuntos[q]; if (!c) continue; mx.fillStyle = col; mx.fillRect(X(c.caja.min.x), Z(c.caja.min.z), (c.caja.max.x - c.caja.min.x) * k, (c.caja.max.z - c.caja.min.z) * k); }
     mx.save(); mx.translate(X(P.pos.x), Z(P.pos.z)); mx.rotate(-P.yaw);
     mx.fillStyle = 'rgba(255,176,32,.28)'; mx.beginPath(); mx.moveTo(0, 0); mx.arc(0, 0, 26, -Math.PI / 2 - .5, -Math.PI / 2 + .5); mx.fill();
     mx.fillStyle = '#ffb020'; mx.strokeStyle = '#1d1d1f'; mx.lineWidth = 1.5; mx.beginPath(); mx.moveTo(0, -7); mx.lineTo(5, 5); mx.lineTo(0, 2.5); mx.lineTo(-5, 5); mx.closePath(); mx.fill(); mx.stroke(); mx.restore();
@@ -663,7 +704,9 @@ export function iniciar({ usuario, guardar }) {
   const reloj = new THREE.Clock(); let chipT = 0;
   renderer.setAnimationLoop(() => {
     const dt = Math.min(reloj.getDelta(), .1);
-    paso(dt); camara(dt); renderer.render(scene, camera);
+    paso(dt); camara(dt);
+    { const nr = destino || P.modo === 'dron' ? .6 : .1; if (camera.near !== nr) { camera.near = nr; camera.updateProjectionMatrix(); } } // más precisión de profundidad en vistas altas (terreno del rack sobre la meseta)
+    renderer.render(scene, camera);
     for (const e of etiquetas) { const d = camera.position.distanceTo(e.p); if (d > (e.c.lejos || 600) || (e.c.lejos === 2000 && d < 220)) { e.el.style.display = 'none'; continue; } proyectar(e.p, e.el, `${esc(e.c.nombre)}<small>${fmt(d, 0)} m</small>`); }
     for (const m of medidas) proyectar(m.mid, m.el);
     chipT += dt; if (chipT > .15) { chipT = 0; $('velM').textContent = destino ? 'Vista general' : NOMBRE_MODO[P.modo] + (P.modo === 'auto' ? ' 4×4' : ''); $('velV').textContent = destino ? 'Toca un punto' : P.modo === 'dron' ? `Alt. ${fmt(P.pos.y, 1)} m` : `${fmt(Math.abs(P.vel) * 3.6, 0)} km/h`; }
@@ -671,5 +714,5 @@ export function iniciar({ usuario, guardar }) {
       if (fondoRajo) { const arriba = camera.position.y > MESETA - 4 && Math.hypot(camera.position.x, camera.position.z) > PISO + 30; const bg = arriba ? cieloTex : fondoRajo; if (scene.background !== bg) scene.background = bg; }
     mapaT += dt; if (mapaT > .1) { mapaT = 0; dibujarMapa(); }
   });
-  cargarPala();
+  cargarModelo();
 }
