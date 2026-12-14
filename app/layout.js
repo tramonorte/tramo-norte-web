@@ -34,6 +34,7 @@ export default function RootLayout({ children }) {
       <body>
         {children}
         <Animar />
+        <script src="/visita.js" defer />
       </body>
     </html>
   )
