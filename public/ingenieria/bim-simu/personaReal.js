@@ -1,53 +1,60 @@
-// Trabajador realista (modelo propio con rig, convertido desde Blender) para el modo A pie.
-// El archivo no trae animaciones: la caminata, los brazos y el agacharse se hacen por código
-// girando los huesos DEF del rig en ejes del mundo (medidos en la pose de reposo).
+// Trabajador minero (modelo con rig Mixamo y animación de caminar) para el modo A pie.
+// La caminata viene en el archivo (clip "Walking", en el sitio): su velocidad sigue la del jugador.
+// Detenido queda de pie con la pose neutra del propio clip. Agacharse se suma girando caderas,
+// rodillas y tobillos sobre la animación, en ejes del modelo.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
-const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(0, 1, 0);
+const X = new THREE.Vector3(1, 0, 0);
+const ALTO = 1.78; // estatura en metros
+const AGACHE = .85, PIERNA = .86; // ángulo del muslo agachado y largo de muslo + pierna (m)
+const PASO_CLIP = 1.35; // metros que avanza el clip en un segundo a velocidad normal
 
 export async function cargarPersona(url) {
   const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
   const g = await new Promise((res, rej) => loader.load(url, res, undefined, rej));
-  const raiz = g.scene; raiz.rotation.y = Math.PI; // el modelo mira a +Z; el jugador avanza hacia -Z
-  raiz.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; if (o.material) o.material.side = THREE.FrontSide; } });
-  const cont = new THREE.Group(); cont.add(raiz); cont.updateMatrixWorld(true);
+  const raiz = g.scene;
+  raiz.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
+  raiz.scale.setScalar(ALTO / 1.9); // el archivo mide 1,90 m
+  const modelo = new THREE.Group(); modelo.rotation.y = Math.PI; // el modelo mira a +Z; el jugador avanza hacia -Z
+  modelo.add(raiz);
+  const cont = new THREE.Group(); cont.add(modelo);
 
-  // reposo de cada hueso que se anima
-  const huesos = {};
-  const tomar = n => {
-    const b = raiz.getObjectByName(n); if (!b) return null;
-    const pw = new THREE.Quaternion(); (b.parent || raiz).getWorldQuaternion(pw);
-    const rq = new THREE.Quaternion(); raiz.getWorldQuaternion(rq); pw.premultiply(rq.invert()); // relativo a la raíz del modelo
-    return huesos[n] = { b, q0: b.quaternion.clone(), pw, pwi: pw.clone().invert() };
-  };
-  ['DEF-thighL', 'DEF-thighR', 'DEF-shinL', 'DEF-shinR', 'DEF-footL', 'DEF-footR', 'DEF-upper_armL', 'DEF-upper_armR', 'DEF-forearmL', 'DEF-forearmR',
-    'DEF-shoulderL', 'DEF-shoulderR'].forEach(tomar);
-  const tq = new THREE.Quaternion(), tq2 = new THREE.Quaternion();
-  // gira un hueso alrededor de varios ejes (en el espacio del modelo en reposo)
-  function poner(n, ...giros) {
-    const h = huesos[n]; if (!h) return;
-    tq.identity(); for (const [eje, ang] of giros) { tq2.setFromAxisAngle(eje, ang); tq.premultiply(tq2); }
-    h.b.quaternion.copy(h.pwi).multiply(tq).multiply(h.pw).multiply(h.q0);
+  const clip = g.animations[0];
+  // sin desplazamiento horizontal de la cadera (la posición la pone el simulador)
+  clip.tracks = clip.tracks.filter(t => !/UpLeg\.position$/.test(t.name));
+  const mixer = new THREE.AnimationMixer(raiz);
+  const andar = mixer.clipAction(clip); andar.play();
+  // de pie: piernas y cadera en la pose de reposo del modelo (rectas y juntas); brazos y torso
+  // con el promedio de los dos instantes en que los brazos pasan junto al cuerpo
+  const parte = clip.clone(); parte.tracks = parte.tracks.filter(t => !/(Hips|UpLeg|Leg|Foot|ToeBase)\./.test(t.name));
+  const quietos = [.02, .51].map((t, i) => { const a = mixer.clipAction(i ? parte.clone() : parte); a.play(); a.timeScale = 0; a.time = t; return a; });
+
+  const hueso = n => raiz.getObjectByName('mixamorig' + n);
+  const piernas = [['LeftUpLeg', -1], ['LeftLeg', 2], ['LeftFoot', -1], ['RightUpLeg', -1], ['RightLeg', 2], ['RightFoot', -1]]
+    .map(([n, k]) => [hueso(n), k]).filter(([b]) => b).map(([b, k]) => [b, k, b.quaternion.clone()]);
+  const qr = new THREE.Quaternion(), qp = new THREE.Quaternion(), qm = new THREE.Quaternion(), qg = new THREE.Quaternion();
+  // gira un hueso alrededor de un eje del modelo, sobre la pose que dejó la animación
+  function girar(b, ang) {
+    b.parent.updateWorldMatrix(true, false);
+    b.parent.getWorldQuaternion(qp); raiz.getWorldQuaternion(qm);
+    qp.premultiply(qm.invert()); // padre relativo a la raíz del modelo
+    qg.setFromAxisAngle(X, ang);
+    b.quaternion.premultiply(qp.clone().invert().multiply(qg).multiply(qp));
   }
 
-  let fase = 0, ag = 0;
+  let peso = 0, ag = 0;
   cont.userData.animar = (dt, vel, agachado) => {
-    fase += dt * Math.min(vel, 7) * 1.9;
+    const anda = vel > .15 ? 1 : 0;
+    peso += (anda - peso) * Math.min(1, dt * 7);
     ag += ((agachado ? 1 : 0) - ag) * Math.min(1, dt * 8);
-    const k = vel > .1 ? Math.min(1, vel / 3) : 0, s = Math.sin(fase), c = Math.cos(fase);
-    const paso = .38 * k, rodilla = .75 * k;
-    // piernas: adelante = giro negativo en X (el modelo mira a +Z)
-    poner('DEF-thighL', [X, -s * paso - ag * 1.25]); poner('DEF-thighR', [X, s * paso - ag * 1.25]);
-    poner('DEF-shinL', [X, Math.max(0, c) * rodilla + .05 + ag * 2.2]); poner('DEF-shinR', [X, Math.max(0, -c) * rodilla + .05 + ag * 2.2]);
-    poner('DEF-footL', [X, -ag * .95]); poner('DEF-footR', [X, -ag * .95]);
-    // brazos: bajar desde la pose T y balancear al revés que las piernas
-    // brazos: el modelo ya viene con los brazos abajo (pose relajada horneada en Blender); solo balanceo y codo
-    const br = .35 * k;
-    poner('DEF-upper_armL', [X, s * br - ag * .45]); poner('DEF-upper_armR', [X, -s * br - ag * .45]);
-    const codo = .12 * k + ag * .7; poner('DEF-forearmL', [X, -codo - Math.max(0, -s) * .25 * k]); poner('DEF-forearmR', [X, -codo - Math.max(0, s) * .25 * k]);
-    raiz.position.y = -ag * .5 - Math.abs(c) * .025 * k; // bajar el cuerpo al agacharse y leve rebote al caminar
+    andar.setEffectiveWeight(peso); quietos.forEach(a => a.setEffectiveWeight((1 - peso) / 2));
+    andar.timeScale = Math.min(2.6, Math.max(.6, vel / PASO_CLIP));
+    for (const [b, , q0] of piernas) b.quaternion.copy(q0); // sin caminar el mezclador no las reescribe: partir del reposo
+    mixer.update(dt);
+    if (ag > .01) for (const [b, k] of piernas) girar(b, ag * k * AGACHE);
+    raiz.position.y = -ag * PIERNA * (1 - Math.cos(AGACHE)); // la cadera baja lo que se doblan las piernas
   };
   cont.userData.animar(0, 0, false);
   return cont;
