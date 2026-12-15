@@ -10,6 +10,7 @@ import { trabajador, camioneta, dron, torreLuz } from './avatares.js';
 import { texturizar, uvCaja } from './texturas.js';
 import { cargarPersona } from './personaReal.js';
 import { cargarDron } from './dronReal.js';
+import { cargarCamioneta } from './camionetaReal.js';
 
 const $ = id => document.getElementById(id);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -112,6 +113,11 @@ export function iniciar({ usuario, guardar }) {
   Promise.resolve(window.TN_PERSONA || '../models/trabajador.glb').then(cargarPersona).then(p => {
     yo.children.forEach(c => { if (!c.userData.sombra) c.visible = false; }); yo.add(p); yo.userData.animar = p.userData.animar;
   }).catch(e => console.warn('Trabajador realista no disponible', e));
+  // camioneta 4x4 realista (modelo propio): ruedas, vidrios, banderín, luces y puerta del conductor
+  Promise.resolve(window.TN_CAMIONETA || '../models/camioneta4x4.glb').then(cargarCamioneta).then(c => {
+    auto.children.forEach(o => { if (!o.userData.sombra) o.visible = false; }); auto.userData.luces?.forEach(l => l.intensity = 0);
+    auto.add(c); auto.userData.real = c;
+  }).catch(e => console.warn('Camioneta realista no disponible', e));
   // dron realista con hélices, luces y vuelo inclinado (reemplaza al simple cuando carga)
   Promise.resolve(window.TN_DRON || '../models/dron.glb').then(cargarDron).then(d => {
     dr.children.forEach(c => { if (!c.userData.sombra) c.visible = false; }); dr.scale.setScalar(1); dr.add(d); dr.userData.animar = d.userData.animar; dr.userData.real = true;
@@ -359,6 +365,18 @@ export function iniciar({ usuario, guardar }) {
     hud();
     if (!silencio) aviso({ pie: 'A pie: W A S D para caminar, Shift corre, Espacio salta y C te agacha.', auto: 'Camioneta: W acelera, S frena, A y D giran. F para bajarte.', dron: 'Dron: E sube y Q baja (▲ ▼ en pantalla).' }[m], 2800);
   }
+  // F: a pie hay que acercarse a la camioneta; se abre la puerta del conductor al subir y al bajar
+  const CERCA_AUTO = 5; let avisoAuto = false;
+  function puertaAuto() { const c = auto.userData.real; if (!c) return; c.userData.abrirPuerta(true); setTimeout(() => c.userData.abrirPuerta(false), 1300); }
+  function subirBajar() {
+    if (P.modo === 'auto') { puertaAuto(); ponerModo('pie'); return; }
+    if (P.modo === 'pie') {
+      const d = Math.hypot(AUTO.pos.x - P.pos.x, AUTO.pos.z - P.pos.z);
+      if (d > CERCA_AUTO) { aviso(`Acércate a la camioneta para subir (está a ${fmt(d, 0)} m) o usa el botón Camioneta`, 2400); return; }
+      puertaAuto(); setTimeout(() => { if (P.modo === 'pie') ponerModo('auto'); }, 450); return;
+    }
+    ponerModo('auto');
+  }
   $('modos').onclick = e => { const b = e.target.closest('button'); if (b) ponerModo(b.dataset.m); };
 
   const adelante = () => V(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)), derecha = () => V(Math.cos(P.yaw), 0, -Math.sin(P.yaw));
@@ -414,13 +432,15 @@ export function iniciar({ usuario, guardar }) {
     yo.visible = enPie && P.tercera; yo.position.set(P.pos.x, P.pos.y + P.salto, P.pos.z); yo.rotation.y = P.yaw; yo.userData.animar(dt, Math.abs(P.vel), P.agachado);
     if (enAuto) { auto.position.copy(P.pos); auto.rotation.y = P.yaw; }
     else { auto.position.copy(AUTO.pos); auto.rotation.y = AUTO.yaw; }
-    auto.userData.primera(enAuto && !P.tercera);
-    auto.userData.animar(dt, enAuto ? P.vel : 0, focos || (focosAuto && noche), baliza && enAuto, reloj0);
+    const cr = auto.userData.real;
+    if (cr) { cr.userData.primera(enAuto && !P.tercera); cr.userData.animar(dt, enAuto ? P.vel : 0, focos || (focosAuto && noche), baliza && enAuto, reloj0, auto.rotation.y, enAuto && teclas.has('Space')); }
+    else { auto.userData.primera(enAuto && !P.tercera); auto.userData.animar(dt, enAuto ? P.vel : 0, focos || (focosAuto && noche), baliza && enAuto, reloj0); }
+    if (enPie) { const dA = Math.hypot(AUTO.pos.x - P.pos.x, AUTO.pos.z - P.pos.z), cerca = dA < CERCA_AUTO; if (cerca && !avisoAuto) aviso('F para subir a la camioneta', 1800); avisoAuto = cerca; }
     dr.visible = enDron && P.tercera; if (enDron) { dr.position.set(P.pos.x, P.pos.y, P.pos.z); if (dr.userData.real) dr.rotation.set(0, P.yaw, 0); else dr.rotation.set(-Math.min(.3, P.vel * .015), P.yaw, 0, 'YXZ'); dr.userData.animar(dt, reloj0, P.pos, P.yaw); }
     // cámara
     const yaw = P.yaw + P.orb;
     if (!P.tercera) {
-      if (enAuto) { const e = ASIENTO.clone().applyAxisAngle(V(0, 1, 0), P.yaw); camera.position.copy(P.pos).add(e); }
+      if (enAuto) { const e = (auto.userData.real?.userData.asiento || ASIENTO).clone().applyAxisAngle(V(0, 1, 0), P.yaw); camera.position.copy(P.pos).add(e); }
       else camera.position.set(P.pos.x, P.pos.y + (enDron ? 0 : P.agachado ? 1.1 : ALTURA.pie) + P.salto, P.pos.z);
       camera.rotation.set(P.pitch, yaw, 0);
     } else {
@@ -444,7 +464,7 @@ export function iniciar({ usuario, guardar }) {
     if (!e.repeat) {
       if (e.code === 'KeyV') camaraToggle();
       if (e.code === 'KeyT') destino ? salirDestino(true) : vistaGeneral();
-      if (e.code === 'KeyF') ponerModo(P.modo === 'auto' ? 'pie' : 'auto');
+      if (e.code === 'KeyF') subirBajar();
       if (e.code === 'KeyL') { if (focosAuto) { focosAuto = false; focos = !noche; } else focos = !focos; aviso('Luces de la camioneta: ' + (focos ? 'encendidas' : 'apagadas'), 1500); hud(); }
       if (e.code === 'KeyB') { baliza = !baliza; aviso('Baliza: ' + (baliza ? 'encendida' : 'apagada'), 1500); hud(); }
       if (e.code === 'Space' && P.modo === 'pie' && P.salto === 0 && !P.agachado) { P.vy = 4.2; P.salto = .001; }
@@ -666,7 +686,7 @@ export function iniciar({ usuario, guardar }) {
   function hud() {
     const h = $('hudK'); if (!h) return;
     h.innerHTML = {
-      pie: `${K('W A S D')} caminar · ${K('Shift')} correr · ${K('Espacio')} saltar · ${K('C')} ${P.agachado ? 'levantarse' : 'agacharse'} · ${K('F')} camioneta · ${K('V')} cámara · ${K('T')} vista general`,
+      pie: `${K('W A S D')} caminar · ${K('Shift')} correr · ${K('Espacio')} saltar · ${K('C')} ${P.agachado ? 'levantarse' : 'agacharse'} · ${K('F')} subir a la camioneta · ${K('V')} cámara · ${K('T')} vista general`,
       auto: `${K('W S')} acelerar y frenar · ${K('A D')} girar · ${K('Espacio')} freno de mano · ${K('F')} bajarse · ${K('L')} luces ${focos || (focosAuto && noche) ? 'on' : 'off'}${focosAuto ? ' (auto)' : ''} · ${K('B')} baliza ${baliza ? 'on' : 'off'} · ${K('V')} cámara`,
       dron: `${K('W A S D')} volar · ${K('E')} subir · ${K('Q')} bajar · ${K('Shift')} rápido · ${K('V')} cámara · ${K('1')} aterrizar`
     }[P.modo];
