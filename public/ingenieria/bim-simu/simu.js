@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { buildRack, DISC } from '../rack.js';
+import { DISC } from '../rack.js';
 import { trabajador, camioneta, dron, torreLuz } from './avatares.js';
 import { texturizar, uvCaja } from './texturas.js';
 import { cargarPersona } from './personaReal.js';
@@ -21,10 +21,9 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 // ---------- distribución de la faena (metros) ----------
 const PISO = 148;                 // radio útil del fondo del rajo
 const MESETA = 84, PL = V(0, MESETA, -400); // pipe rack real (modelo Revit) en la meseta, al norte del rajo
-const MODELO = { url: '../models/piperack02.glb', suelo: '../models/piperack02.suelo.json', rot: Math.PI / 2, margen: 26 };
-const PALA_POS = V(-60, MESETA, -318), PALA_ROT = 1.9; // al costado del pipe rack, al mismo nivel de suelo (meseta)
-const RACK_POS = V(44, 0, -22);
-const INICIO = { pos: V(2, 0, 62), yaw: 0, pitch: -.03 };
+const MODELO = { url: '../models/piperack02.glb', suelo: '../models/piperack02.suelo.json', rot: Math.PI / 2, margen: 48 };
+const PALA_POS = V(-228, MESETA, -392), PALA_ROT = 1.9; // junto al extremo bajo del pipe rack, al mismo nivel de suelo
+const INICIO = { pos: V(-262, MESETA, -352), yaw: -1.25, pitch: -.03 }; // en la explanada, mirando la pala y el pipe rack
 const ALTURA = { pie: 1.7, auto: 2.3 };
 const ASIENTO = V(-.42, 1.72, -.5); // ojo del conductor dentro de la camioneta
 const NOMBRE_MODO = { pie: 'A pie', auto: 'Camioneta', dron: 'Dron' };
@@ -102,7 +101,7 @@ export function iniciar({ usuario, guardar }) {
     for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.CapsuleGeometry(.06, .5, 4, 8), mt(chaleco)); b.position.set(s * .27, 1.12, 0); b.rotation.z = s * .08; g.add(b); }
     const cab = new THREE.Mesh(new THREE.SphereGeometry(.11, 14, 10), mt(0xc89b7b)); cab.position.y = 1.6; g.add(cab);
     const casco = new THREE.Mesh(new THREE.SphereGeometry(.135, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), mt(0xf4f4f2)); casco.position.y = 1.63; g.add(casco);
-    g.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.position.set(x, Math.hypot(x, z) > 200 ? MESETA : 0, z); g.rotation.y = ry; scene.add(g);
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; }); let y = Math.hypot(x, z) > 200 ? MESETA : 0; try { y = sueloEn(x, z); } catch (e) { } g.position.set(x, y, z); g.rotation.y = ry; scene.add(g);
   };
 
   // ---------- avatares y torres de iluminación ----------
@@ -112,7 +111,7 @@ export function iniciar({ usuario, guardar }) {
   Promise.resolve(window.TN_PERSONA || '../models/persona01.glb').then(cargarPersona).then(p => {
     yo.children.forEach(c => { if (!c.userData.sombra) c.visible = false; }); yo.add(p); yo.userData.animar = p.userData.animar;
   }).catch(e => console.warn('Trabajador realista no disponible', e));
-  const AUTO = { pos: V(10, 0, 66), yaw: 0, vel: 0 }; // la camioneta queda estacionada donde la dejas
+  const AUTO = { pos: V(-262, MESETA, -340), yaw: -1.25, vel: 0 }; // la camioneta queda estacionada donde la dejas
   const torres = [[-12, 20, 2.6], [60, 6, -2.2], [16, -60, 3.6], [-70, -40, .8]].map(([x, z, r]) => { const t = torreLuz(); t.position.set(x, 0, z); t.rotation.y = r; scene.add(t); return t; });
   let focos = false, focosAuto = true, baliza = true;
   // pipe rack real: se carga aparte (modelo Revit convertido); aquí solo su terreno y las torres de luz
@@ -124,16 +123,6 @@ export function iniciar({ usuario, guardar }) {
   const piezas = [];
   const conjuntos = {}; // pala / rack / planta y sus equipos: { caja, nombre, lejos }
   const equiposEti = [];
-  // pipe rack
-  {
-    const { group, meshes } = buildRack();
-    const b = new THREE.Box3().setFromObject(group), c = b.getCenter(V());
-    group.position.set(RACK_POS.x - c.x, -b.min.y, RACK_POS.z - c.z); group.updateMatrixWorld(true); scene.add(group);
-    for (const m of meshes) { m.userData.grupo = 'rack'; m.userData.base = m.material.color.clone(); piezas.push(m); }
-    const caja = new THREE.Box3().setFromObject(group);
-    conjuntos.rack = { caja, nombre: 'Pipe rack y sala de bombas' };
-    persona(caja.max.x + 3, caja.max.z - 4, -1.2, 0xff7a1a); persona(caja.min.x - 2, caja.min.z + 6, .6, 0xc8e62c);
-  }
   // ---------- pipe rack real (modelo Revit → glTF comprimido) ----------
   const padLocal = (x, z) => { const dx = x - PL.x, dz = z - PL.z, c = Math.cos(MODELO.rot), s = Math.sin(MODELO.rot); return [dx * c - dz * s, dx * s + dz * c]; };
   function padH(x, z) { // altura del terreno del modelo sobre la meseta, o null fuera de él
@@ -148,9 +137,9 @@ export function iniciar({ usuario, guardar }) {
   async function cargarModelo() {
     try {
       const g = await (await fetch(MODELO.suelo)).json();
-      pad = { g, off: 0 }; // 0 = nivel de la meseta (el rack y la pala quedan en el mismo suelo)
+      pad = { g, off: 0 }; // alturas sobre la meseta: el extremo bajo queda a nivel y el terreno sube con la pendiente del modelo
       // malla del terreno (en coordenadas del modelo), con taludes hasta la meseta
-      const cell = 4, m = 60, x0 = g.x0 - m, z0 = g.z0 - m, W = (g.nx - 1) * g.cell + 2 * m, L = (g.nz - 1) * g.cell + 2 * m, nx = Math.ceil(W / cell), nz = Math.ceil(L / cell);
+      const cell = 4, m = 70, x0 = g.x0 - m, z0 = g.z0 - m, W = (g.nx - 1) * g.cell + 2 * m, L = (g.nz - 1) * g.cell + 2 * m, nx = Math.ceil(W / cell), nz = Math.ceil(L / cell);
       const geo = new THREE.PlaneGeometry(W, L, nx, nz).rotateX(-Math.PI / 2), pos = geo.attributes.position, c = Math.cos(MODELO.rot), s = Math.sin(MODELO.rot);
       for (let i = 0; i < pos.count; i++) {
         const lx = pos.getX(i) + x0 + W / 2, lz = pos.getZ(i) + z0 + L / 2, wx = PL.x + lx * c + lz * s, wz = PL.z - lx * s + lz * c;
@@ -164,7 +153,7 @@ export function iniciar({ usuario, guardar }) {
       const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
       const url = await (window.TN_GLB || MODELO.url);
       const gl = await new Promise((res, rej) => loader.load(url, res, e => { if (e.total) prog.textContent = `Cargando el pipe rack ${Math.round(e.loaded / e.total * 100)} %`; }, rej));
-      const wrap = new THREE.Group(); wrap.add(gl.scene); wrap.position.set(PL.x, MESETA + pad.off, PL.z); wrap.rotation.y = MODELO.rot; scene.add(wrap); wrap.updateMatrixWorld(true);
+      const wrap = new THREE.Group(); wrap.add(gl.scene); wrap.position.set(PL.x, MESETA + (g.base || 0), PL.z); wrap.rotation.y = MODELO.rot; scene.add(wrap); wrap.updateMatrixWorld(true);
       const caja = new THREE.Box3(), b = new THREE.Box3();
       gl.scene.traverse(o => {
         if (!o.isMesh) return;
@@ -184,8 +173,41 @@ export function iniciar({ usuario, guardar }) {
       modeloListo = true; prog.hidden = true; rehacerSolidos(); armarEtiquetas();
       if (rayosX) ponerRayos(true);
       if (corte.on) aplicarCorte();
+      cargarPerforadora(); cargarConos();
       if (!palaLista) cargarPala();
     } catch (e) { console.error(e); $('prog').textContent = 'No se pudo cargar el pipe rack. Recarga la página para reintentar.'; if (!palaLista) cargarPala(); }
+  }
+  // equipo de perforación sobre camión (modelo 3D propio), en la explanada junto a la pala
+  async function cargarPerforadora() {
+    try {
+      const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+      const url = await (window.TN_PERFO || '../models/perforadora.glb'); const gl = await new Promise((res, rej) => loader.load(url, res, undefined, rej));
+      const o = gl.scene; o.scale.setScalar(13); o.rotation.y = .5; // ~13 m de largo
+      const w = new THREE.Group(); w.add(o); scene.add(w); w.updateMatrixWorld(true);
+      const b0 = new THREE.Box3().setFromObject(w), x = -262, z = -448;
+      w.position.set(x - (b0.min.x + b0.max.x) / 2, sueloEn(x, z) - b0.min.y, z - (b0.min.z + b0.max.z) / 2); w.updateMatrixWorld(true);
+      o.traverse(m => { if (!m.isMesh) return; m.castShadow = m.receiveShadow = true; if (!m.geometry.attributes.normal) m.geometry.computeVertexNormals();
+        m.userData = { grupo: 'perfo', label: 'Equipo de perforación sobre camión', base: m.material.color.clone() }; m.material = m.material.clone(); piezas.push(m); });
+      const caja = new THREE.Box3().setFromObject(w);
+      conjuntos.perfo = { caja, nombre: 'Equipo de perforación' }; rehacerSolidos(); armarEtiquetas();
+    } catch (e) { console.warn('Perforadora no disponible', e); }
+  }
+  // conos de seguridad (modelo propio): perímetro de la perforadora y línea de tránsito junto al pipe rack
+  async function cargarConos() {
+    try {
+      const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+      const url = await (window.TN_CONO || '../models/cono.glb'); const gl = await new Promise((res, rej) => loader.load(url, res, undefined, rej));
+      const pts = [];
+      for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; pts.push([-262 + Math.cos(a) * 12, -448 + Math.sin(a) * 9]); }
+      for (let x = -236; x <= -110; x += 6) pts.push([x, -352]);
+      const k = .37, mallas = []; gl.scene.updateMatrixWorld(true); gl.scene.traverse(m => { if (m.isMesh) mallas.push(m); });
+      const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+      for (const m of mallas) {
+        const im = new THREE.InstancedMesh(m.geometry, m.material, pts.length); im.castShadow = true; im.receiveShadow = true;
+        pts.forEach(([x, z], i) => { q.setFromEuler(e.set(0, i * 1.7, 0)); M.compose(V(x, sueloEn(x, z) + .952 * k, z), q, V(k, k, k)).multiply(m.matrixWorld); im.setMatrixAt(i, M); });
+        im.computeBoundingSphere(); im.userData = { grupo: 'cono', label: 'Cono de seguridad', base: m.material.color.clone() }; scene.add(im);
+      }
+    } catch (e) { console.warn('Conos no disponibles', e); }
   }
   // pala: se carga aparte (16 MB)
   const PAL = [
@@ -446,7 +468,7 @@ export function iniciar({ usuario, guardar }) {
   }
   function infoPieza(m) {
     const b = new THREE.Box3(); conjuntoDe(m).forEach(x => b.expandByObject(x)); const s = b.getSize(V()), d = camera.position.distanceTo(b.getCenter(V()));
-    const k = m.userData.grupo === 'rack' ? `Pipe rack · ${DISC[m.userData.disc]?.name || ''}` : m.userData.grupo === 'modelo' ? 'Pipe rack · modelo Revit' : 'Pala P&H 4100XPC';
+    const k = m.userData.grupo === 'rack' ? `Pipe rack · ${DISC[m.userData.disc]?.name || ''}` : m.userData.grupo === 'modelo' ? 'Pipe rack · modelo Revit' : m.userData.grupo === 'perfo' ? 'Equipo de perforación' : 'Pala P&H 4100XPC';
     mostrarInfo(k, m.userData.label || 'Pieza', `${m.userData.mat ? m.userData.mat + ' · ' : ''}${fmt(Math.max(s.x, s.z))} × ${fmt(Math.min(s.x, s.z))} × ${fmt(s.y)} m (largo × ancho × alto) · a ${fmt(d, 0)} m de ti`);
   }
   function mostrarInfo(k, t, p) { $('infoK').textContent = k; $('infoT').textContent = t; $('infoP').textContent = p; $('info').hidden = false; }
