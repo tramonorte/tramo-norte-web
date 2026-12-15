@@ -9,6 +9,7 @@ import { DISC } from '../rack.js';
 import { trabajador, camioneta, dron, torreLuz } from './avatares.js';
 import { texturizar, uvCaja } from './texturas.js';
 import { cargarPersona } from './personaReal.js';
+import { cargarDron } from './dronReal.js';
 
 const $ = id => document.getElementById(id);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -111,6 +112,10 @@ export function iniciar({ usuario, guardar }) {
   Promise.resolve(window.TN_PERSONA || '../models/trabajador.glb').then(cargarPersona).then(p => {
     yo.children.forEach(c => { if (!c.userData.sombra) c.visible = false; }); yo.add(p); yo.userData.animar = p.userData.animar;
   }).catch(e => console.warn('Trabajador realista no disponible', e));
+  // dron realista con hélices, luces y vuelo inclinado (reemplaza al simple cuando carga)
+  Promise.resolve(window.TN_DRON || '../models/dron.glb').then(cargarDron).then(d => {
+    dr.children.forEach(c => { if (!c.userData.sombra) c.visible = false; }); dr.scale.setScalar(1); dr.add(d); dr.userData.animar = d.userData.animar; dr.userData.real = true;
+  }).catch(e => console.warn('Dron realista no disponible', e));
   const AUTO = { pos: V(-262, MESETA, -340), yaw: -1.25, vel: 0 }; // la camioneta queda estacionada donde la dejas
   const torres = [[-12, 20, 2.6], [60, 6, -2.2], [16, -60, 3.6], [-70, -40, .8]].map(([x, z, r]) => { const t = torreLuz(); t.position.set(x, 0, z); t.rotation.y = r; scene.add(t); return t; });
   let focos = false, focosAuto = true, baliza = true;
@@ -411,7 +416,7 @@ export function iniciar({ usuario, guardar }) {
     else { auto.position.copy(AUTO.pos); auto.rotation.y = AUTO.yaw; }
     auto.userData.primera(enAuto && !P.tercera);
     auto.userData.animar(dt, enAuto ? P.vel : 0, focos || (focosAuto && noche), baliza && enAuto, reloj0);
-    dr.visible = enDron && P.tercera; if (enDron) { dr.position.set(P.pos.x, P.pos.y, P.pos.z); dr.rotation.set(-Math.min(.3, P.vel * .015), P.yaw, 0, 'YXZ'); dr.userData.animar(dt, reloj0); }
+    dr.visible = enDron && P.tercera; if (enDron) { dr.position.set(P.pos.x, P.pos.y, P.pos.z); if (dr.userData.real) dr.rotation.set(0, P.yaw, 0); else dr.rotation.set(-Math.min(.3, P.vel * .015), P.yaw, 0, 'YXZ'); dr.userData.animar(dt, reloj0, P.pos, P.yaw); }
     // cámara
     const yaw = P.yaw + P.orb;
     if (!P.tercera) {
