@@ -43,10 +43,10 @@ export async function cargarPersona(url) {
     poner('DEF-shinL', [X, Math.max(0, c) * rodilla + .05 + ag * 2.2]); poner('DEF-shinR', [X, Math.max(0, -c) * rodilla + .05 + ag * 2.2]);
     poner('DEF-footL', [X, -ag * .95]); poner('DEF-footR', [X, -ag * .95]);
     // brazos: bajar desde la pose T y balancear al revés que las piernas
-    const br = .32 * k;
-    poner('DEF-upper_armL', [Z, -1.82], [Y, -1.1], [X, s * br - .08 - ag * .7]); poner('DEF-upper_armR', [Z, 1.82], [Y, 1.1], [X, -s * br - .08 - ag * .7]);
-    const codo = -.62 + .16 * k + ag * .5; poner('DEF-forearmL', [Y, -codo]); poner('DEF-forearmR', [Y, codo]); // bisagra del codo (vertical en la pose T)
-    poner('DEF-shoulderL', [Z, -.22]); poner('DEF-shoulderR', [Z, .22]); // hombros relajados
+    // brazos: el modelo ya viene con los brazos abajo (pose relajada horneada en Blender); solo balanceo y codo
+    const br = .35 * k;
+    poner('DEF-upper_armL', [X, s * br - ag * .45]); poner('DEF-upper_armR', [X, -s * br - ag * .45]);
+    const codo = .12 * k + ag * .7; poner('DEF-forearmL', [X, -codo - Math.max(0, -s) * .25 * k]); poner('DEF-forearmR', [X, -codo - Math.max(0, s) * .25 * k]);
     raiz.position.y = -ag * .5 - Math.abs(c) * .025 * k; // bajar el cuerpo al agacharse y leve rebote al caminar
   };
   cont.userData.animar(0, 0, false);
