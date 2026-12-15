@@ -173,7 +173,7 @@ export function iniciar({ usuario, guardar }) {
       modeloListo = true; prog.hidden = true; rehacerSolidos(); armarEtiquetas();
       if (rayosX) ponerRayos(true);
       if (corte.on) aplicarCorte();
-      cargarPerforadora(); cargarConos();
+      cargarPerforadora(); cargarConos(); cargarEquipos();
       if (!palaLista) cargarPala();
     } catch (e) { console.error(e); $('prog').textContent = 'No se pudo cargar el pipe rack. Recarga la página para reintentar.'; if (!palaLista) cargarPala(); }
   }
@@ -191,6 +191,37 @@ export function iniciar({ usuario, guardar }) {
       const caja = new THREE.Box3().setFromObject(w);
       conjuntos.perfo = { caja, nombre: 'Equipo de perforación' }; rehacerSolidos(); armarEtiquetas();
     } catch (e) { console.warn('Perforadora no disponible', e); }
+  }
+  // equipos de faena (modelos propios convertidos a .glb): cada uno con su lugar en la explanada
+  const EQUIPOS = (location.search.includes('sineq') ? [] : [
+    { id: 'cargador', nombre: 'Cargador frontal', puestos: [[-200, -366, 2.4]] },
+    { id: 'motoniveladora', nombre: 'Motoniveladora', puestos: [[-196, -478, .3]] },
+    { id: 'camion-cama-baja', nombre: 'Camión cama baja', puestos: [[-150, -330, Math.PI / 2]] },
+    { id: 'correa', nombre: 'Correa transportadora', puestos: [[0, -478, 0]], lejos: 900 },
+    { id: 'contenedor', nombre: 'Contenedores de faena', puestos: [[-300, -380, 0], [-300, -376.6, 0], [-292, -392, Math.PI / 2]] },
+    { id: 'torre', nombre: 'Línea eléctrica', puestos: [-1, 0, 1, 2].map(i => [-60 + i * 81.3, -545, Math.PI / 2]), sinChoque: true, lejos: 1500 },
+  ]);
+  async function cargarEquipos() {
+    const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+    await Promise.all(EQUIPOS.map(async q => {
+      try {
+        const url = await ((window.TN_EQ || {})[q.id] || `../models/equipos/${q.id}.glb`);
+        const gl = await new Promise((res, rej) => loader.load(url, res, undefined, rej));
+        const eq = { meshes: [] }, caja = new THREE.Box3();
+        const copias = q.puestos.map((_, i) => i ? gl.scene.clone() : gl.scene); // clonar antes de marcar las piezas
+        q.puestos.forEach(([x, z, rot], i) => {
+          const o = copias[i]; o.rotation.y = rot;
+          // los modelos vienen con la base en y=0 y centrados: se apoyan en el terreno del punto
+          o.position.set(x, sueloEn(x, z), z); scene.add(o); o.updateMatrixWorld(true);
+          o.traverse(m => { if (!m.isMesh) return; m.castShadow = m.receiveShadow = true; m.material = m.material.clone();
+            m.userData = { grupo: 'equipo', label: q.nombre, base: m.material.color.clone(), eq, sinChoque: q.sinChoque, mat: m.material.name && !/^(base|\.|AM115|Material)/.test(m.material.name) ? m.material.name : '' };
+            eq.meshes.push(m); piezas.push(m); });
+          caja.expandByObject(o);
+        });
+        conjuntos['eq-' + q.id] = { caja, nombre: q.nombre, lejos: q.lejos || 450 };
+      } catch (e) { console.warn('Equipo no disponible', q.id, e); }
+    }));
+    rehacerSolidos(); armarEtiquetas();
   }
   // conos de seguridad (modelo propio): perímetro de la perforadora y línea de tránsito junto al pipe rack
   async function cargarConos() {
@@ -288,7 +319,7 @@ export function iniciar({ usuario, guardar }) {
     const arr = [], b = new THREE.Box3();
     for (const x of planta.col) arr.push(x);
     for (const m of piezas) {
-      if (!m.visible || m.userData.vidrio || m.userData.grupo === 'modelo') continue; b.setFromObject(m);
+      if (!m.visible || m.userData.vidrio || m.userData.sinChoque || m.userData.grupo === 'modelo') continue; b.setFromObject(m);
       const gy = sueloEn((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2);
       if (b.max.y < gy + .35 || b.min.y > gy + 2.6) continue;
       const s = b.getSize(V()); if (Math.min(s.x, s.z) < .03 && Math.max(s.x, s.z) < .3) continue;
@@ -468,7 +499,7 @@ export function iniciar({ usuario, guardar }) {
   }
   function infoPieza(m) {
     const b = new THREE.Box3(); conjuntoDe(m).forEach(x => b.expandByObject(x)); const s = b.getSize(V()), d = camera.position.distanceTo(b.getCenter(V()));
-    const k = m.userData.grupo === 'rack' ? `Pipe rack · ${DISC[m.userData.disc]?.name || ''}` : m.userData.grupo === 'modelo' ? 'Pipe rack · modelo Revit' : m.userData.grupo === 'perfo' ? 'Equipo de perforación' : 'Pala P&H 4100XPC';
+    const k = m.userData.grupo === 'rack' ? `Pipe rack · ${DISC[m.userData.disc]?.name || ''}` : m.userData.grupo === 'modelo' ? 'Pipe rack · modelo Revit' : m.userData.grupo === 'perfo' ? 'Equipo de perforación' : m.userData.grupo === 'equipo' ? 'Equipo de faena' : 'Pala P&H 4100XPC';
     mostrarInfo(k, m.userData.label || 'Pieza', `${m.userData.mat ? m.userData.mat + ' · ' : ''}${fmt(Math.max(s.x, s.z))} × ${fmt(Math.min(s.x, s.z))} × ${fmt(s.y)} m (largo × ancho × alto) · a ${fmt(d, 0)} m de ti`);
   }
   function mostrarInfo(k, t, p) { $('infoK').textContent = k; $('infoT').textContent = t; $('infoP').textContent = p; $('info').hidden = false; }
