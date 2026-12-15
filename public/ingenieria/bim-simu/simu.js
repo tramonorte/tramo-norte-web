@@ -108,7 +108,7 @@ export function iniciar({ usuario, guardar }) {
   const yo = trabajador(), auto = camioneta(), dr = dron();
   scene.add(yo, auto, dr);
   // el trabajador realista (modelo propio con rig) reemplaza al de figuras simples cuando termina de cargar
-  Promise.resolve(window.TN_PERSONA || '../models/persona01.glb').then(cargarPersona).then(p => {
+  Promise.resolve(window.TN_PERSONA || '../models/trabajador.glb').then(cargarPersona).then(p => {
     yo.children.forEach(c => { if (!c.userData.sombra) c.visible = false; }); yo.add(p); yo.userData.animar = p.userData.animar;
   }).catch(e => console.warn('Trabajador realista no disponible', e));
   const AUTO = { pos: V(-262, MESETA, -340), yaw: -1.25, vel: 0 }; // la camioneta queda estacionada donde la dejas
