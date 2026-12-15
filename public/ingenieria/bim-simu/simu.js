@@ -8,6 +8,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { buildRack, DISC } from '../rack.js';
 import { trabajador, camioneta, dron, torreLuz } from './avatares.js';
 import { texturizar, uvCaja } from './texturas.js';
+import { cargarPersona } from './personaReal.js';
 
 const $ = id => document.getElementById(id);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -107,6 +108,10 @@ export function iniciar({ usuario, guardar }) {
   // ---------- avatares y torres de iluminación ----------
   const yo = trabajador(), auto = camioneta(), dr = dron();
   scene.add(yo, auto, dr);
+  // el trabajador realista (modelo propio con rig) reemplaza al de figuras simples cuando termina de cargar
+  Promise.resolve(window.TN_PERSONA || '../models/persona01.glb').then(cargarPersona).then(p => {
+    yo.children.forEach(c => { if (!c.userData.sombra) c.visible = false; }); yo.add(p); yo.userData.animar = p.userData.animar;
+  }).catch(e => console.warn('Trabajador realista no disponible', e));
   const AUTO = { pos: V(10, 0, 66), yaw: 0, vel: 0 }; // la camioneta queda estacionada donde la dejas
   const torres = [[-12, 20, 2.6], [60, 6, -2.2], [16, -60, 3.6], [-70, -40, .8]].map(([x, z, r]) => { const t = torreLuz(); t.position.set(x, 0, z); t.rotation.y = r; scene.add(t); return t; });
   let focos = false, focosAuto = true, baliza = true;
