@@ -112,7 +112,23 @@ export async function cargarCamioneta(url) {
   // tablero en primera persona: se ocultan las partes que tapan la vista desde el asiento
   const tapan = []; for (const n of ['antivuelco002', 'REJA', 'Plane']) { const o = por(n); if (o) tapan.push(o); }
 
-  let giro = 0, velAnt = 0, yawAnt = null, dir = 0, frenoT = 0;
+  // volante: gira en torno a su columna (eje Z del localizador, inclinado hacia el conductor)
+  const volante = por('INT_Steeringwheel001') || por('INT_Steeringwheel.001'); const volQ0 = volante ? volante.quaternion.clone() : null, volP0 = volante ? volante.position.clone() : null;
+  const ejeVol = new THREE.Vector3(0, 0, 1), pivVol = new THREE.Vector3(0, -.005, 0), qv = new THREE.Quaternion();
+
+  // espejos: reflejan lo que hay alrededor con una cámara cúbica que sigue a la camioneta (se actualiza solo cuando se ve de cerca)
+  const espejoM = []; raiz.traverse(o => { if (o.isMesh && /mirror/i.test(o.material.name)) { o.material.color.setHex(0xffffff); espejoM.push(o.material); } });
+  let cubo = null, cuboT = 0;
+  function espejos(renderer, scene, camara, dt) {
+    if (!espejoM.length) return;
+    const d = camara.position.distanceTo(cont.getWorldPosition(_w)); if (d > 45) return;
+    cuboT -= dt; if (cuboT > 0) return; cuboT = d < 8 ? .05 : .2;
+    if (!cubo) { const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType }); rt.texture.colorSpace = THREE.SRGBColorSpace; cubo = new THREE.CubeCamera(.4, 900, rt); scene.add(cubo); espejoM.forEach(m => { m.envMap = rt.texture; m.envMapIntensity = 1; m.metalness = 1; m.roughness = 0; m.needsUpdate = true; }); }
+    cubo.position.copy(_w).add(_u.set(0, 1.35, 0)); const vis = cont.visible; cont.visible = false; cubo.update(renderer, scene); cont.visible = vis;
+  }
+  const _w = new THREE.Vector3(), _u = new THREE.Vector3();
+
+  let giro = 0, velAnt = 0, yawAnt = null, dir = 0, frenoT = 0, dentro = false;
   cont.userData = {
     asiento: new THREE.Vector3(-.4, 1.42, -.05),
     animar(dt, vel, focos, balizaOn, t, yaw, frenando) {
@@ -123,6 +139,7 @@ export async function cargarCamioneta(url) {
       dir += (dObj - dir) * Math.min(1, dt * 6);
       giro += vel * dt / R_RUEDA;
       for (const r of ruedas) { r.giro.rotation.x = giro; if (r.delantera) r.eje.rotation.y = dir; }
+      if (volante) { const ang = dir * 4.2; qv.setFromAxisAngle(ejeVol, ang); volante.quaternion.copy(qv).multiply(volQ0); volante.position.copy(volP0).sub(pivVol).applyQuaternion(qv).add(pivVol); }
       // freno: al apretar Espacio o al bajar la velocidad más de lo que la deja rodar sola
       const decel = (Math.abs(velAnt) - Math.abs(vel)) / Math.max(dt, 1e-3); velAnt = vel;
       frenoT = (frenando || decel > 5.5 || (Math.abs(vel) < .2 && balizaOn)) ? .35 : Math.max(0, frenoT - dt);
@@ -134,7 +151,7 @@ export async function cargarCamioneta(url) {
       prender('izq', dir > .12 && parpadeo ? 4 : 0); prender('der', dir < -.12 && parpadeo ? 4 : 0);
       // baliza giratoria
       const bOn = !!balizaOn; balizaM.forEach(m => m.material.emissiveIntensity = bOn ? 1.6 + Math.sin(t * 14) * .8 : 0);
-      balizaL.intensity = bOn ? 60 : 0; bt.position.set(balizaL.position.x + Math.cos(t * 7) * 5, 1.2, balizaL.position.z + Math.sin(t * 7) * 5);
+      balizaL.intensity = bOn && !dentro ? 60 : 0; // desde el asiento no ilumina la cabina (el techo la taparía) bt.position.set(balizaL.position.x + Math.cos(t * 7) * 5, 1.2, balizaL.position.z + Math.sin(t * 7) * 5);
       // banderín: flamea más con la velocidad
       const fuerza = .25 + Math.min(1, Math.abs(vel) / 12) * .75, frec = 6 + Math.abs(vel) * .6;
       for (const b of bandera) {
@@ -149,7 +166,8 @@ export async function cargarCamioneta(url) {
       abrir += (abrirObj - abrir) * Math.min(1, dt * 5); if (puerta) puerta.rotation.y = -abrir * 1.05;
     },
     abrirPuerta(on) { abrirObj = on ? 1 : 0; },
-    primera(on) { tapan.forEach(o => o.visible = !on); },
+    primera(on) { dentro = on; tapan.forEach(o => o.visible = !on); },
+    espejos, ruedas,
     luces: focosL
   };
   function base(b, i, eje) { return b.base[i * 3 + eje]; }
