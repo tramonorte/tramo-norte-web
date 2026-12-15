@@ -22,12 +22,12 @@ const traducir = e => { const m = String(e?.message || e || ''); for (const [re,
 const api = (() => {
   if (!DEMO) {
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-    const yo = u => u && { id: u.id, email: u.email, nombre: u.user_metadata?.nombre || u.email.split('@')[0], datos: u.user_metadata?.bimsimu || null };
+    const yo = u => u && { id: u.id, email: u.email, nombre: u.user_metadata?.nombre || u.email.split('@')[0], datos: u.user_metadata?.bimsimu || null, meta: u.user_metadata || {} };
     return {
       demo: false,
       async usuario() { const { data } = await sb.auth.getSession(); return yo(data.session?.user); },
-      async registrar(email, pass, nombre, empresa) {
-        const { data, error } = await sb.auth.signUp({ email, password: pass, options: { data: { nombre, empresa, origen: 'bim-simu' }, emailRedirectTo: location.origin + '/ingenieria/bim-simu' } });
+      async registrar(email, pass, nombre, empresa, extra = {}) {
+        const { data, error } = await sb.auth.signUp({ email, password: pass, options: { data: { nombre, empresa, ...extra, origen: 'bim-simu' }, emailRedirectTo: location.origin + '/ingenieria/bim-simu' } });
         if (error) throw error;
         if (data.user && data.user.identities && !data.user.identities.length) throw new Error('already registered');
         return data.session ? yo(data.user) : null; // null: hay que confirmar el correo
@@ -36,6 +36,7 @@ const api = (() => {
       async olvido(email) { const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/ingenieria/bim-simu' }); if (error) throw error; },
       async nuevaClave(pass) { const { data, error } = await sb.auth.updateUser({ password: pass }); if (error) throw error; return yo(data.user); },
       async guardar(datos) { const { error } = await sb.auth.updateUser({ data: { bimsimu: datos } }); if (error) throw error; },
+      async perfil(p) { const { data, error } = await sb.auth.updateUser({ data: p }); if (error) throw error; return yo(data.user); },
       async salir() { await sb.auth.signOut(); },
       alRecuperar(fn) { sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') fn(); }); },
     };
@@ -43,16 +44,17 @@ const api = (() => {
   const K = 'bimsimu-demo', leer = () => { try { return JSON.parse(localStorage.getItem(K)) || { cuentas: {}, sesion: null }; } catch (e) { return { cuentas: {}, sesion: null }; } };
   const escribir = s => { try { localStorage.setItem(K, JSON.stringify(s)); } catch (e) { } };
   const h = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('tn' + t)))].map(b => b.toString(16).padStart(2, '0')).join('');
-  const yo = (s, email) => { const c = s.cuentas[email]; return c && { id: email, email, nombre: c.nombre, datos: c.datos || null }; };
+  const yo = (s, email) => { const c = s.cuentas[email]; return c && { id: email, email, nombre: c.nombre, datos: c.datos || null, meta: c }; };
   let mem = leer();
   return {
     demo: true,
     async usuario() { mem = leer(); return mem.sesion ? yo(mem, mem.sesion) : null; },
-    async registrar(email, pass, nombre, empresa) { if (mem.cuentas[email]) throw new Error('already registered'); if (pass.length < 6) throw new Error('at least 6'); mem.cuentas[email] = { nombre, empresa, clave: await h(pass) }; mem.sesion = email; escribir(mem); return yo(mem, email); },
+    async registrar(email, pass, nombre, empresa, extra = {}) { if (mem.cuentas[email]) throw new Error('already registered'); if (pass.length < 6) throw new Error('at least 6'); mem.cuentas[email] = { nombre, empresa, ...extra, clave: await h(pass) }; mem.sesion = email; escribir(mem); return yo(mem, email); },
     async entrar(email, pass) { const c = mem.cuentas[email]; if (!c || c.clave !== await h(pass)) throw new Error('invalid login'); mem.sesion = email; escribir(mem); return yo(mem, email); },
     async olvido() { throw new Error('En la vista previa no se envían correos. Crea otra cuenta de prueba.'); },
     async nuevaClave() { },
     async guardar(datos) { mem.cuentas[mem.sesion].datos = datos; escribir(mem); },
+    async perfil(p) { Object.assign(mem.cuentas[mem.sesion], p); escribir(mem); return yo(mem, mem.sesion); },
     async salir() { mem.sesion = null; escribir(mem); },
     alRecuperar() { },
   };
@@ -82,14 +84,18 @@ if (api.demo) $('nota').textContent = 'Vista previa: las cuentas de prueba se gu
 $('fAcc').addEventListener('submit', async e => {
   e.preventDefault();
   const email = $('iMail').value.trim().toLowerCase(), pass = $('iPass').value, nombre = $('iNom').value.trim(), empresa = $('iEmp').value.trim();
+  const extra = { cargo: $('iCargo').value.trim(), telefono: $('iTel').value.trim(), interes: $('iInt').value };
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return aviso('Escribe un correo válido.');
   if (modo !== 'olvido' && pass.length < 6) return aviso('La contraseña debe tener al menos 6 caracteres.');
   if (modo === 'reg' && !nombre) return aviso('Escribe tu nombre.');
+  if (modo === 'reg' && !empresa) return aviso('Escribe tu empresa (o "independiente").');
+  if (modo === 'reg' && !extra.cargo) return aviso('Escribe tu cargo.');
+  if (modo === 'reg' && !extra.interes) return aviso('Elige qué te interesa.');
   const b = $('bEnviar'), txt = b.textContent; b.disabled = true; b.textContent = 'Un momento…';
   try {
     if (modo === 'olvido') { await api.olvido(email); aviso('Listo. Revisa tu correo y abre el enlace para crear una nueva contraseña.', true); }
-    else if (modo === 'reg') { const u = await api.registrar(email, pass, nombre, empresa); if (u) entrar(u); else aviso('Cuenta creada. Revisa tu correo para confirmarla y luego inicia sesión.', true); }
-    else entrar(await api.entrar(email, pass));
+    else if (modo === 'reg') { const u = await api.registrar(email, pass, nombre, empresa, extra); if (u) entrar(u); else aviso('Cuenta creada. Revisa tu correo para confirmarla y luego inicia sesión.', true); }
+    else { marcar('inicio de sesión'); entrar(await api.entrar(email, pass)); }
   } catch (err) { aviso(traducir(err)); }
   b.disabled = false; b.textContent = txt;
 });
@@ -102,9 +108,40 @@ $('fNueva').addEventListener('submit', async e => {
 });
 
 // ---------- entrar al simulador (el 3D se descarga solo con sesión iniciada) ----------
+// Actividad: se envía al contador de visitas (public/visita.js), que la liga a la cuenta con la sesión de Supabase.
+const marcar = (det, ruta) => { try { window.tnVisita && window.tnVisita(det, ruta); } catch (e) { } };
+let ultimaMarca = '', ultimaHora = 0;
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('#simu button, #simu [role=button]'); if (!b) return;
+  const t = (b.getAttribute('aria-label') || b.title || b.textContent || b.dataset.ir || b.dataset.m || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (!t || (t === ultimaMarca && Date.now() - ultimaHora < 3000)) return;
+  ultimaMarca = t; ultimaHora = Date.now(); marcar('simulador: ' + t);
+}, true);
+
+// Perfil incompleto (cuentas creadas antes de pedir cargo e interés): se pide una vez por navegador, se puede saltar.
+const INTERESES = [...$('iInt').options].map(o => o.value);
+function pedirPerfil(u) {
+  return new Promise(listo => {
+    const m = u.meta || {};
+    $('pInt').innerHTML = $('iInt').innerHTML; $('pInt').value = m.interes || '';
+    $('pEmp').value = m.empresa || ''; $('pCargo').value = m.cargo || ''; $('pTel').value = m.telefono || '';
+    $('formAcceso').hidden = true; $('fPerfil').hidden = false; $('acceso').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const fin = r => { try { localStorage.setItem('bimsimu-perfil-' + u.id, '1'); } catch (e) { } $('fPerfil').hidden = true; $('formAcceso').hidden = false; listo(r); };
+    $('bSaltar').onclick = () => fin(u);
+    $('fPerfil').onsubmit = async e => {
+      e.preventDefault();
+      const p = { empresa: $('pEmp').value.trim(), cargo: $('pCargo').value.trim(), telefono: $('pTel').value.trim(), interes: INTERESES.includes($('pInt').value) ? $('pInt').value : '' };
+      try { fin(await api.perfil(p) || u); marcar('completó perfil'); } catch (err) { fin(u); }
+    };
+  });
+}
+const perfilIncompleto = u => { const m = u.meta || {}; let visto = false; try { visto = !!localStorage.getItem('bimsimu-perfil-' + u.id); } catch (e) { } return !visto && (!m.cargo || !m.interes); };
+
 let dentro = false;
 async function entrar(u) {
   if (dentro || !u) return; dentro = true;
+  if (perfilIncompleto(u)) { u = await pedirPerfil(u); }
+  marcar('entró al simulador');
   document.body.classList.add('en-simu'); $('simu').hidden = false; $('usr').textContent = u.nombre;
   $('bSalir').onclick = async () => { await api.salir(); location.href = location.pathname; };
   const m = await import('./simu.js');

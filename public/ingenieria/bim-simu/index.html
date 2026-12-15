@@ -53,6 +53,9 @@ p{margin:.5em 0;text-wrap:pretty}
 .campo{display:grid;gap:6px;margin-bottom:12px;font-size:14px;font-weight:600}
 .campo input{font:16px var(--f);min-height:48px;padding:0 16px;border-radius:14px;border:0;background:rgba(255,255,255,.75);color:#1d1d1f;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
 [data-tema=oscuro] .campo input{background:rgba(255,255,255,.1);color:#eef1f4;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.campo select{font:16px var(--f);min-height:48px;padding:0 12px;border-radius:14px;border:0;background:rgba(255,255,255,.75);color:#1d1d1f;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+[data-tema=oscuro] .campo select{background:rgba(255,255,255,.1);color:#eef1f4;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+[data-tema=oscuro] .campo option{color:#1d1d1f}
 .campo small{font-weight:400;color:var(--mute)}
 .card .btn.primary{width:100%;margin-top:6px}
 .enl{background:none;border:0;padding:8px 0;font:14px var(--f);color:var(--mute);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
@@ -184,18 +187,33 @@ kbd{font:600 13px var(--f);padding:3px 8px;border-radius:7px;background:rgba(127
         <h2 id="tTit">Entra al simulador</h2>
         <p class="mute" id="tSub" style="margin:0;color:var(--mute);font-size:15px">Necesitas una cuenta gratuita para recorrer la faena.</p>
         <div class="seg" role="group" aria-label="Acceso"><button type="button" id="tabIn" aria-pressed="true">Iniciar sesión</button><button type="button" id="tabReg" aria-pressed="false">Crear cuenta</button></div>
-        <form id="fAcc" novalidate>
+        <form id="fAcc" novalidate data-nocontacto>
           <div id="aviso" class="aviso" role="status" hidden></div>
           <label class="campo" data-reg hidden>Nombre<input id="iNom" autocomplete="name" maxlength="80"></label>
-          <label class="campo" data-reg hidden>Empresa <small>(opcional)</small><input id="iEmp" autocomplete="organization" maxlength="80"></label>
+          <label class="campo" data-reg hidden>Empresa<input id="iEmp" autocomplete="organization" maxlength="80"></label>
+          <label class="campo" data-reg hidden>Cargo<input id="iCargo" autocomplete="organization-title" maxlength="80" placeholder="Ej.: jefe de proyecto, ingeniero BIM"></label>
+          <label class="campo" data-reg hidden>Teléfono <small>(opcional)</small><input id="iTel" type="tel" autocomplete="tel" maxlength="30" placeholder="+56 9 ..."></label>
+          <label class="campo" data-reg hidden>¿Qué te interesa?<select id="iInt">
+            <option value="">Elige una opción</option><option>Minería</option><option>Construcción e infraestructura</option><option>Plantas industriales y sanitarias</option><option>Energía</option><option>Arquitectura</option><option>Formación y estudios</option><option>Otro</option></select></label>
           <label class="campo">Correo<input id="iMail" type="email" autocomplete="email" required maxlength="120"></label>
           <label class="campo" id="cPass">Contraseña<input id="iPass" type="password" autocomplete="current-password" minlength="6" required maxlength="72"></label>
           <button class="btn primary" id="bEnviar" type="submit">Iniciar sesión</button>
         </form>
         <button type="button" class="enl" id="bOlvido">¿Olvidaste tu contraseña?</button>
         <p class="nota" id="nota">La misma cuenta sirve para BIM-SIMU y para TN4D.</p>
+        <p class="nota" id="notaUso">Registramos cómo usas el simulador para mejorarlo y contactarte si te interesa.</p>
       </div>
-      <form id="fNueva" hidden novalidate>
+      <form id="fPerfil" hidden novalidate data-nocontacto>
+        <h2>Completa tu perfil</h2>
+        <p style="color:var(--mute);font-size:15px;margin-top:0">Así podemos mostrarte lo que más te sirve. Toma diez segundos.</p>
+        <label class="campo">Empresa<input id="pEmp" autocomplete="organization" maxlength="80"></label>
+        <label class="campo">Cargo<input id="pCargo" autocomplete="organization-title" maxlength="80" placeholder="Ej.: jefe de proyecto, ingeniero BIM"></label>
+        <label class="campo">Teléfono <small>(opcional)</small><input id="pTel" type="tel" autocomplete="tel" maxlength="30" placeholder="+56 9 ..."></label>
+        <label class="campo">¿Qué te interesa?<select id="pInt"></select></label>
+        <button class="btn primary" type="submit">Guardar y entrar</button>
+        <button type="button" class="enl" id="bSaltar">Ahora no</button>
+      </form>
+      <form id="fNueva" hidden novalidate data-nocontacto>
         <h2>Nueva contraseña</h2>
         <p style="color:var(--mute);font-size:15px">Escribe la contraseña que usarás desde ahora.</p>
         <div id="aviso2" class="aviso" role="status" hidden></div>
@@ -252,7 +270,7 @@ kbd{font:600 13px var(--f);padding:3px 8px;border-radius:7px;background:rgba(127
     </div>
     <span class="esp"></span>
     <div class="seg glass" role="group" aria-label="Ir a" id="irA">
-      <button type="button" data-ir="pala" aria-pressed="false">Pala</button><button type="button" data-ir="rack" aria-pressed="false">Pipe rack</button><button type="button" data-ir="planta" aria-pressed="false">Planta</button><button type="button" data-ir="general" aria-pressed="false">Vista general</button>
+      <button type="button" data-ir="pala" aria-pressed="false">Pala</button><button type="button" data-ir="rack" aria-pressed="false">Pipe rack</button><button type="button" data-ir="planta" aria-pressed="false">Modelo Revit</button><button type="button" data-ir="general" aria-pressed="false">Vista general</button>
     </div>
     <button class="btn glass" id="bAyuda" aria-label="Ayuda" title="Controles"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2-2.4 3.6M12 17.2v.1"/></svg></button>
   </div>
@@ -331,5 +349,6 @@ b.onclick=()=>{const o=c.classList.toggle('tn-abierta');b.setAttribute('aria-exp
 <script src="../tn4d/app/lib/supabase.js"></script>
 <script type="importmap">{"imports":{"three":"../lib/build/three.module.js","three/addons/":"../lib/jsm/"}}</script>
 <script type="module" src="acceso.js"></script>
+<script src="/visita.js" defer></script>
 </body>
 </html>
