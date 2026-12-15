@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { buildRack, DISC } from '../rack.js';
 import { trabajador, camioneta, dron, torreLuz } from './avatares.js';
+import { texturizar, uvCaja } from './texturas.js';
 
 const $ = id => document.getElementById(id);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -19,7 +20,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 // ---------- distribución de la faena (metros) ----------
 const PISO = 148;                 // radio útil del fondo del rajo
 const MESETA = 84, PL = V(0, MESETA, -400); // pipe rack real (modelo Revit) en la meseta, al norte del rajo
-const MODELO = { url: '../models/piperack01.glb', suelo: '../models/piperack01.suelo.json', rot: Math.PI / 2, margen: 26 };
+const MODELO = { url: '../models/piperack02.glb', suelo: '../models/piperack02.suelo.json', rot: Math.PI / 2, margen: 26 };
 const PALA_POS = V(-60, MESETA, -318), PALA_ROT = 1.9; // al costado del pipe rack, al mismo nivel de suelo (meseta)
 const RACK_POS = V(44, 0, -22);
 const INICIO = { pos: V(2, 0, 62), yaw: 0, pitch: -.03 };
@@ -165,7 +166,8 @@ export function iniciar({ usuario, guardar }) {
         // cada pieza con su propio material (para resaltarla sola), compartido por tipo hasta que se toca
         const lab = (o.name || o.parent?.name || '').split(' · ')[0] || 'Pieza';
         o.material.side = THREE.DoubleSide; o.castShadow = o.receiveShadow = true;
-        o.userData = { grupo: 'modelo', label: lab, base: o.material.color.clone() };
+        if (texturizar(o.material)) uvCaja(o); // textura según el material de Revit (acero, hormigón, galvanizado, grating…)
+        o.userData = { grupo: 'modelo', label: lab, mat: o.material.name, base: o.material.color.clone() };
         o.material = o.material.clone();
         piezas.push(o); b.setFromObject(o); caja.union(b);
         // colisiones a la altura de una persona sobre el terreno real (sin los marcos ni tuberías largas)
@@ -440,7 +442,7 @@ export function iniciar({ usuario, guardar }) {
   function infoPieza(m) {
     const b = new THREE.Box3(); conjuntoDe(m).forEach(x => b.expandByObject(x)); const s = b.getSize(V()), d = camera.position.distanceTo(b.getCenter(V()));
     const k = m.userData.grupo === 'rack' ? `Pipe rack · ${DISC[m.userData.disc]?.name || ''}` : m.userData.grupo === 'modelo' ? 'Pipe rack · modelo Revit' : 'Pala P&H 4100XPC';
-    mostrarInfo(k, m.userData.label || 'Pieza', `${fmt(Math.max(s.x, s.z))} × ${fmt(Math.min(s.x, s.z))} × ${fmt(s.y)} m (largo × ancho × alto) · a ${fmt(d, 0)} m de ti`);
+    mostrarInfo(k, m.userData.label || 'Pieza', `${m.userData.mat ? m.userData.mat + ' · ' : ''}${fmt(Math.max(s.x, s.z))} × ${fmt(Math.min(s.x, s.z))} × ${fmt(s.y)} m (largo × ancho × alto) · a ${fmt(d, 0)} m de ti`);
   }
   function mostrarInfo(k, t, p) { $('infoK').textContent = k; $('infoT').textContent = t; $('infoP').textContent = p; $('info').hidden = false; }
   function accion(x, y) {
