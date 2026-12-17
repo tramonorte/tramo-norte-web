@@ -42,7 +42,7 @@ export function crearPaisaje({ scene, renderer, sueloEn, MESETA, RT, PISO, libre
   function matorralGeo(sem) { // tola: mata redonda y baja de ramitas secas
     const rr = azar(sem), partes = [];
     for (let i = 0; i < 7; i++) { const g = new THREE.IcosahedronGeometry(.35 + rr() * .25, 0), a = rr() * 6.28, d = rr() * .45; g.translate(Math.cos(a) * d, .25 + rr() * .25, Math.sin(a) * d); partes.push(g); }
-    const pos = [], v = V(); for (const g of partes) { const ng = g.toNonIndexed(), p = ng.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); v.x += (rr() - .5) * .12; v.z += (rr() - .5) * .12; pos.push(v.x, v.y, v.z); } }
+    const pos = [], v = V(); for (const g of partes) { const ng = g.index ? g.toNonIndexed() : g, p = ng.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); v.x += (rr() - .5) * .12; v.z += (rr() - .5) * .12; pos.push(v.x, v.y, v.z); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
   }
   const matPiedra = new THREE.MeshStandardMaterial({ color: 0xb19a7e, roughness: .95, flatShading: true });

@@ -142,6 +142,10 @@ body.en-simu .tn-cab,body.en-simu #acceso,body.en-simu .franja,body.en-simu .tn-
 #pTaller .pinfo{background:rgba(255,255,255,.26);box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
 #pTaller .plista button:hover,#pTaller .plista button[aria-current=true]{background:rgba(255,255,255,.42)}
 .taeti.tenue{opacity:.45}.tapz{pointer-events:none;background:rgba(29,29,31,.82);color:#fff;padding:5px 12px}.tanota{font-size:12px;margin:6px 0 0!important}
+#simu.en-foto>.ov:not(#pFoto):not(#toast),#simu.en-foto #etis{display:none!important}
+.foto{left:50%;bottom:22px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:10px 12px 10px 18px;border-radius:999px;font-size:13.5px;white-space:nowrap}
+.foto span{color:var(--mute);font-variant-numeric:tabular-nums;min-width:170px}.fobar{display:block;width:120px;height:5px;border-radius:9px;background:rgba(29,29,31,.12);overflow:hidden}.fobar i{display:block;height:100%;width:0;background:#ff8a1a;transition:width .2s}
+.foto .btn{min-height:36px;font-size:13px;padding:0 14px;background:rgba(29,29,31,.88);color:#fff}.foto .btn.sec{background:rgba(29,29,31,.08);color:var(--ink)}
 .chnota{margin:0;font-size:11.5px;color:var(--mute);flex:none}
 .eti.choque{pointer-events:auto;cursor:pointer;padding:4px}.eti.choque.sel{background:rgba(120,14,10,.88);color:#fff;padding:6px 12px}.eti.choque.sel small{color:#ffb4ae}
 #simu.en-choques .mapa{display:none}#simu.en-destino .destino{left:calc(50% - 190px)}
@@ -179,7 +183,7 @@ kbd{font:600 13px var(--f);padding:3px 8px;border-radius:7px;background:rgba(127
 .dlg input{flex:1 1 220px;font:14px var(--f);min-height:44px;padding:0 14px;border-radius:12px;border:0;background:rgba(127,127,127,.14);color:var(--ink)}
 .solo-tactil{display:none}
 @media(pointer:coarse){.solo-tactil{display:revert}.solo-mouse{display:none}}
-@media(max-width:760px){
+@media(max-width:760px){.foto{left:8px;right:8px;transform:none;flex-wrap:wrap;border-radius:22px;white-space:normal}.foto span{min-width:0}
  .marca{flex:1;padding-left:12px}.marca .usr{display:none}
  .p-sup{flex-wrap:wrap;gap:8px;left:8px;right:8px}.p-sup .esp{display:none}
  .p-sup .seg{order:3;width:100%}.p-sup .seg button{flex:1;padding:0 6px;min-height:36px;font-size:13px}
@@ -336,7 +340,7 @@ kbd{font:600 13px var(--f);padding:3px 8px;border-radius:7px;background:rgba(127
     <button class="btn" id="bCam" aria-pressed="false" aria-label="Primera / tercera persona (V)"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="3"/><path d="M6 20c0-3.3 2.7-6 6-6s6 2.7 6 6M3 9V5h4M21 9V5h-4"/></svg></button>
     <button class="btn" id="bHora" aria-pressed="false" aria-label="Hora del día"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg></button>
     <button class="btn" id="bCorte" aria-pressed="false" aria-label="Corte de sección"><svg viewBox="0 0 24 24"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z"/><path d="M2 12.5h20" stroke-dasharray="2.5 2"/></svg></button>
-    <button class="btn" id="bFoto" aria-label="Tomar foto"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+    <button class="btn" id="bFoto" aria-label="Modo foto (render)"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
     <button class="btn" id="bPantalla" aria-pressed="false" aria-label="Pantalla completa"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
   </div>
   <div class="ov panel glass" id="pHora" hidden><label for="rHora">Hora del día <b id="horaT" class="num">13:00</b></label><input type="range" id="rHora" min="0" max="24" step=".25" value="13"><div class="pmarcas"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div>
@@ -352,6 +356,7 @@ kbd{font:600 13px var(--f);padding:3px 8px;border-radius:7px;background:rgba(127
     <div class="chbot"><button class="btn sec" id="taGiro" aria-pressed="false">Girar solo</button><button class="btn sec" id="taColor" aria-pressed="false">Color por conjunto</button><button class="btn" id="taX">Salir</button></div>
     <div class="pinfo tainfo" id="taInfo" aria-live="polite"></div><ul class="plista" id="taLista"></ul>
     <p class="chnota">Datos de catálogo del fabricante para el modelo 4100XPC. Medidas tomadas del modelo 3D, aproximadas.</p></div>
+  <div class="ov foto glass" id="pFoto" hidden role="status"><b>Modo foto</b><span id="foT">Calculando la luz…</span><i class="fobar"><i id="foBar"></i></i><button class="btn" id="foBajar">Descargar imagen</button><button class="btn sec" id="foX">Salir <kbd class="solo-mouse">Esc</kbd></button></div>
   <div class="ov plano glass" id="plano" hidden aria-label="Plano de la faena"><h3>Plano de la faena <small>Toca un elemento</small></h3><canvas id="planoC"></canvas><div class="pinfo" id="pInfo" aria-live="polite"></div><ul class="plista" id="pLista"></ul></div>
   <div class="ov joy glass solo-tactil" id="joy"><i></i></div>
   <div class="ov alt solo-tactil" id="alt" hidden><button class="btn glass" id="bSube" aria-label="Subir">▲</button><button class="btn glass" id="bBaja" aria-label="Bajar">▼</button></div>
