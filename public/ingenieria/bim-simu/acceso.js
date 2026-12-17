@@ -49,6 +49,17 @@ const api = (() => {
         },
         async borrar(id) { const { error } = await sb.from('bimsimu_observaciones').delete().eq('id', id); if (error) throw error; },
       },
+      // modelo propio del usuario (bucket privado modelos-bimsimu, carpeta = id del usuario)
+      modelos: (() => {
+        const B = 'modelos-bimsimu', uid = async () => (await sb.auth.getSession()).data.session?.user.id;
+        return {
+          async habilitado() { const { data, error } = await sb.rpc('bimsimu_habilitado'); if (error) throw error; return !!data; },
+          async listar() { const u = await uid(); const { data, error } = await sb.storage.from(B).list(u, { sortBy: { column: 'updated_at', order: 'desc' } }); if (error) throw error; return data.filter(f => f.name.endsWith('.gz')).map(f => ({ ruta: u + '/' + f.name, nombre: f.name.slice(0, -3), bytes: f.metadata?.size || 0, fecha: f.updated_at })); },
+          async subir(blob, nombre) { const u = await uid(), ruta = `${u}/${nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.\-]+/g, '_')}.gz`; const { error } = await sb.storage.from(B).upload(ruta, blob, { upsert: true, contentType: 'application/gzip' }); if (error) throw error; return ruta; },
+          async bajar(ruta) { const { data, error } = await sb.storage.from(B).download(ruta); if (error) throw error; return data; },
+          async borrar(ruta) { const { error } = await sb.storage.from(B).remove([ruta]); if (error) throw error; },
+        };
+      })(),
     };
   }
   const K = 'bimsimu-demo', leer = () => { try { return JSON.parse(localStorage.getItem(K)) || { cuentas: {}, sesion: null }; } catch (e) { return { cuentas: {}, sesion: null }; } };
@@ -67,6 +78,7 @@ const api = (() => {
     async perfil(p) { Object.assign(mem.cuentas[mem.sesion], p); escribir(mem); return yo(mem, mem.sesion); },
     async salir() { mem.sesion = null; escribir(mem); },
     alRecuperar() { },
+    modelos: (() => { const l = []; return { async habilitado() { return /[?&]habilitado/.test(location.search); }, async listar() { return l; }, async subir(b, nombre) { const ruta = 'demo/' + nombre; const i = l.findIndex(x => x.ruta === ruta); const f = { ruta, nombre, bytes: b.size, fecha: new Date().toISOString(), b }; if (i < 0) l.unshift(f); else l[i] = f; return ruta; }, async bajar(ruta) { return l.find(x => x.ruta === ruta)?.b; }, async borrar(ruta) { const i = l.findIndex(x => x.ruta === ruta); if (i >= 0) l.splice(i, 1); } }; })(),
     obs: (() => { // en la vista previa, solo en este navegador
       const k = () => 'bimsimu-obs-' + mem.sesion, todo = () => { try { return JSON.parse(localStorage.getItem(k())) || []; } catch (e) { return []; } };
       const fijar = l => { try { localStorage.setItem(k(), JSON.stringify(l)); } catch (e) { throw new Error('Sin espacio en este navegador'); } };
@@ -164,6 +176,6 @@ async function entrar(u) {
   document.body.classList.add('en-simu'); $('simu').hidden = false; $('usr').textContent = u.nombre;
   $('bSalir').onclick = async () => { await api.salir(); location.href = location.pathname; };
   const m = await import('./simu.js');
-  m.iniciar({ usuario: u, guardar: d => api.guardar(d), obs: api.obs });
+  m.iniciar({ usuario: u, guardar: d => api.guardar(d), obs: api.obs, modelos: api.modelos });
 }
 api.usuario().then(u => { if (u && !RECUPERANDO) entrar(u); }).catch(() => { });

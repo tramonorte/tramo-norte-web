@@ -3,7 +3,7 @@
 // Sirve igual para revisar un diseño antes de construir o un as-built.
 import * as THREE from 'three';
 
-export const DISC = { EST: 'Estructuras', CIV: 'Obras civiles', PIP: 'Piping', ELE: 'Eléctrica', MEC: 'Mecánica', ARQ: 'Arquitectura', INS: 'Instrumentación', GEN: 'General' };
+export const DISC = { EST: 'Estructuras', CIV: 'Obras civiles', PIP: 'Piping', ELE: 'Eléctrica', MEC: 'Mecánica', HVAC: 'Clima (HVAC)', ARQ: 'Arquitectura', INS: 'Instrumentación', GEN: 'General' };
 export const TIPOS = { error: { n: 'Error', c: '#e0261b' }, alerta: { n: 'Alerta', c: '#ff8a1a' }, nota: { n: 'Nota', c: '#2f7de1' } };
 const GRAV = { alta: 'Alta', media: 'Media', baja: 'Baja' };
 const ESTADO = { abierta: 'Abierta', resuelta: 'Resuelta' };
@@ -13,6 +13,7 @@ const MAX_FOTO = 720;
 // disciplina sugerida según el tipo de elemento del modelo
 function disciplinaDe(ud) {
   if (!ud) return 'CIV';
+  if (ud.disc && DISC[ud.disc]) return ud.disc; // modelo propio: viene de la clase IFC
   if (ud.grupo === 'pala' || ud.grupo === 'equipo' || ud.grupo === 'perfo') return 'MEC';
   const l = limpio(ud.label);
   if (/bandeja|lámpara|luminaria|cable/i.test(l)) return 'ELE';
@@ -43,6 +44,7 @@ export function crearRevision({ piezas, conjuntoDe, proyectar, sueloEn, zonaTerr
   }
   function zonaDe(p, m) {
     const ud = m?.userData;
+    if (ud?.grupo === 'propio') return 'Tu modelo · ' + (ud.nivel || 'sin nivel');
     if (ud?.grupo === 'pala') return 'Pala de cables';
     if (ud?.grupo === 'equipo') return 'Equipos · ' + (ud.label || 'faena');
     if (ud?.grupo === 'perfo') return 'Equipos · Perforación';
@@ -56,13 +58,13 @@ export function crearRevision({ piezas, conjuntoDe, proyectar, sueloEn, zonaTerr
     }
     return zonaTerreno(p);
   }
-  const ordenZona = z => { const m = z.match(/Ejes? (\d+)/); return (z.startsWith('Pipe rack') ? 0 : z.startsWith('Pala') ? 2 : z.startsWith('Equipos') ? 3 : 4) * 1000 + (m ? +m[1] : /Antes/.test(z) ? 0 : 999); };
+  const ordenZona = z => { const m = z.match(/Ejes? (\d+)/); return (z.startsWith('Tu modelo') ? 0 : z.startsWith('Pipe rack') ? 1 : z.startsWith('Pala') ? 2 : z.startsWith('Equipos') ? 3 : 4) * 1000 + (m ? +m[1] : /Antes/.test(z) ? 0 : 999); };
 
   // ---------- elementos: clave estable dentro de su grupo ----------
-  const claveDe = m => { const g = m.userData.grupo, eq = m.userData.eq?.id || ''; let i = 0; for (const x of piezas) { if (x === m) break; if (x.userData.grupo === g && (x.userData.eq?.id || '') === eq) i++; } return `${g}:${eq}:${i}`; };
+  const claveDe = m => { const g = m.userData.grupo, eq = m.userData.eq?.id || ''; let i = 0; for (const x of piezas) { if (x === m) break; if (x.userData.grupo === g && (x.userData.eq?.id || '') === eq) i++; } return `${g}:${eq}:${i}` + (m.userData.modelo ? '@' + m.userData.modelo : ''); };
   function mallaDe(k) {
-    if (!k) return null; const [g, eq, n] = k.split(':'); let i = 0;
-    for (const x of piezas) if (x.userData.grupo === g && (x.userData.eq?.id || '') === eq) { if (i === +n) return x; i++; }
+    if (!k) return null; const [k0, mod] = k.split('@'), [g, eq, n] = k0.split(':'); let i = 0;
+    for (const x of piezas) if (x.userData.grupo === g && (x.userData.eq?.id || '') === eq && (!mod || x.userData.modelo === mod)) { if (i === +n) return x; i++; }
     return null;
   }
   // ---------- la pieza exacta: en el modelo varias piezas comparten una malla, así que se separa la parte conexa tocada ----------
@@ -181,7 +183,7 @@ export function crearRevision({ piezas, conjuntoDe, proyectar, sueloEn, zonaTerr
     if (ya) { elegir(ya.id, false); return; }
     const p = hit.point;
     R.sel = null;
-    R.borr = { tipo: 'error', grav: 'media', estado: 'abierta', col: TIPOS.error.c, disc: suelo ? 'CIV' : disciplinaDe(ud), k, f, elem: suelo ? 'Punto en ' + (ud.suelo || 'terreno').toLowerCase() : limpio(ud.label) || 'Elemento', ref: suelo ? '' : refDe(m), mat: ud.mat || '',
+    R.borr = { tipo: 'error', grav: 'media', estado: 'abierta', col: TIPOS.error.c, disc: suelo ? 'CIV' : disciplinaDe(ud), k, f, elem: suelo ? 'Punto en ' + (ud.suelo || 'terreno').toLowerCase() : (ud.grupo === 'propio' ? ud.label : limpio(ud.label)) || 'Elemento', ref: suelo ? '' : refDe(m), guid: ud.guid || '', modelo: ud.modelo || '', mat: ud.mat || '',
       dim: suelo ? null : medidas(m, f).map(x => Math.round(x * 100) / 100), p: [p.x, p.y, p.z].map(x => Math.round(x * 100) / 100), nivel: Math.round((p.y - sueloEn(p.x, p.z)) * 100) / 100, zona: zonaDe(p, m),
       cam: { p: camera.position.toArray().map(x => Math.round(x * 100) / 100), y: camera.rotation.y, t: camera.rotation.x } };
     formulario(); pintar(); lista();
@@ -255,8 +257,8 @@ export function crearRevision({ piezas, conjuntoDe, proyectar, sueloEn, zonaTerr
   function csv() {
     if (!R.lista.length) { aviso('Aún no hay observaciones para exportar.'); return; }
     const c = v => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }, n = x => x == null ? '' : String(x).replace('.', ',');
-    const filas = [['N°', 'Zona', 'Disciplina', 'Tipo', 'Gravedad', 'Estado', 'Elemento', 'Material', 'Largo (m)', 'Ancho (m)', 'Alto (m)', 'Cota (m)', 'Altura sobre terreno (m)', 'Este X (m)', 'Norte Y (m)', 'Descripción', 'Responsable', 'Revisor', 'Fecha']];
-    for (const o of ordenadas()) filas.push([o.n, o.zona, DISC[o.disc], TIPOS[o.tipo].n, GRAV[o.grav], ESTADO[o.estado], o.elem, o.mat, ...(o.dim || ['', '', '']).map(n), n(o.p[1]), n(o.nivel), n(o.p[0]), n(Math.round(-o.p[2] * 100) / 100), o.texto, o.resp, o.revisor, fecha(o.fecha)]);
+    const filas = [['N°', 'Zona', 'Disciplina', 'Tipo', 'Gravedad', 'Estado', 'Elemento', 'GUID IFC', 'Material', 'Largo (m)', 'Ancho (m)', 'Alto (m)', 'Cota (m)', 'Altura sobre terreno (m)', 'Este X (m)', 'Norte Y (m)', 'Descripción', 'Responsable', 'Revisor', 'Fecha']];
+    for (const o of ordenadas()) filas.push([o.n, o.zona, DISC[o.disc], TIPOS[o.tipo].n, GRAV[o.grav], ESTADO[o.estado], o.elem, o.guid || '', o.mat, ...(o.dim || ['', '', '']).map(n), n(o.p[1]), n(o.nivel), n(o.p[0]), n(Math.round(-o.p[2] * 100) / 100), o.texto, o.resp, o.revisor, fecha(o.fecha)]);
     const blob = new Blob(['\ufeff' + filas.map(f => f.map(c).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `revision-bim-simu-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     window.tnVisita?.('informe-excel');
@@ -277,7 +279,7 @@ export function crearRevision({ piezas, conjuntoDe, proyectar, sueloEn, zonaTerr
         for (const o of os) det += `<article><div class="ft">${o.foto ? `<img src="${o.foto}" alt="">` : '<div class="sinf">Sin imagen</div>'}</div><div class="tx">
           <div class="cab"><span class="n" style="background:${TIPOS[o.tipo].c}">${o.n}</span><b>${esc(o.elem)}</b><span class="tg" style="color:${TIPOS[o.tipo].c}">${TIPOS[o.tipo].n}</span><span class="tg">Gravedad ${GRAV[o.grav]}</span><span class="tg ${o.estado}">${ESTADO[o.estado]}</span></div>
           <p class="d">${esc(o.texto)}</p>
-          <dl>${o.mat ? `<dt>Material</dt><dd>${esc(o.mat)}</dd>` : ''}${o.dim ? `<dt>Dimensiones</dt><dd>${o.dim.map(x => fmt(x)).join(' × ')} m</dd>` : ''}<dt>Cota</dt><dd>${fmt(o.p[1])} m (${fmt(o.nivel)} m sobre terreno)</dd><dt>Coordenadas</dt><dd>X ${fmt(o.p[0], 1)} · Y ${fmt(-o.p[2], 1)}</dd>${o.resp ? `<dt>Responsable</dt><dd>${esc(o.resp)}</dd>` : ''}<dt>Registró</dt><dd>${esc(o.revisor || '')} · ${fecha(o.fecha)}</dd></dl></div></article>`;
+          <dl>${o.modelo ? `<dt>Modelo</dt><dd>${esc(o.modelo)}</dd>` : ''}${o.guid ? `<dt>GUID IFC</dt><dd>${esc(o.guid)}</dd>` : ''}${o.mat ? `<dt>Material</dt><dd>${esc(o.mat)}</dd>` : ''}${o.dim ? `<dt>Dimensiones</dt><dd>${o.dim.map(x => fmt(x)).join(' × ')} m</dd>` : ''}<dt>Cota</dt><dd>${fmt(o.p[1])} m (${fmt(o.nivel)} m sobre terreno)</dd><dt>Coordenadas</dt><dd>X ${fmt(o.p[0], 1)} · Y ${fmt(-o.p[2], 1)}</dd>${o.resp ? `<dt>Responsable</dt><dd>${esc(o.resp)}</dd>` : ''}<dt>Registró</dt><dd>${esc(o.revisor || '')} · ${fecha(o.fecha)}</dd></dl></div></article>`;
       }
     }
     const emp = usuario.meta?.empresa ? ' · ' + esc(usuario.meta.empresa) : '';
@@ -296,7 +298,7 @@ export function crearRevision({ piezas, conjuntoDe, proyectar, sueloEn, zonaTerr
       footer{margin-top:24px;color:#6e6e73;font-size:11px;border-top:1px solid #e3e0da;padding-top:8px}
       @media print{.imp{display:none}body{padding:0}}@media(max-width:700px){article{grid-template-columns:1fr}.kpi{grid-template-columns:repeat(2,1fr)}}
     </style></head><body><button class="imp" onclick="print()">Guardar como PDF / Imprimir</button>
-      <header><div><div style="font-size:12px;color:#6e6e73;letter-spacing:.08em">TRAMO NORTE · BIM-SIMU</div><h1>Informe de revisión técnica</h1><div>Maqueta: faena minera · pipe rack, pala y equipos de la explanada</div></div><div class="m">Revisor: ${esc(usuario.nombre)}${emp}<br>Emitido: ${fecha(new Date())}<br>${L.length} observaciones</div></header>
+      <header><div><div style="font-size:12px;color:#6e6e73;letter-spacing:.08em">TRAMO NORTE · BIM-SIMU</div><h1>Informe de revisión técnica</h1><div>Maqueta: ${[...new Set(L.map(o => o.modelo).filter(Boolean))].map(esc).join(', ') || 'faena minera · pipe rack, pala y equipos de la explanada'}</div></div><div class="m">Revisor: ${esc(usuario.nombre)}${emp}<br>Emitido: ${fecha(new Date())}<br>${L.length} observaciones</div></header>
       <div class="kpi"><div><b>${L.length}</b><span>Observaciones</span></div><div><b style="color:${TIPOS.error.c}">${porT.error || 0}</b><span>Errores</span></div><div><b style="color:${TIPOS.alerta.c}">${porT.alerta || 0}</b><span>Alertas</span></div><div><b style="color:${TIPOS.nota.c}">${porT.nota || 0}</b><span>Notas</span></div><div><b>${abiertas}</b><span>Abiertas · ${L.length - abiertas} resueltas</span></div></div>
       <p style="margin:0 0 8px;color:#6e6e73">Gravedad: ${porG.alta || 0} alta · ${porG.media || 0} media · ${porG.baja || 0} baja. Observaciones por zona y disciplina:</p>${matriz}
       ${det}<footer>Generado en BIM-SIMU de Tramo Norte. Las dimensiones y cotas se leen del modelo 3D y son referenciales.</footer></body></html>`);
