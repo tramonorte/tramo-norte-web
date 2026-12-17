@@ -41,11 +41,12 @@ p{margin:.5em 0;text-wrap:pretty}
 #acceso{min-height:100vh;min-height:100svh;position:relative;display:grid;align-items:center;padding:calc(var(--u)*120) max(4vw,16px) 48px;color:#fff;isolation:isolate}
 #acceso::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(14,16,19,.8),rgba(14,16,19,.4) 55%,rgba(14,16,19,.18))}
 .fondos{position:absolute;inset:0;z-index:-2;overflow:hidden;background:#1d1d1f}
-.fondos div{position:absolute;inset:-4%;background:center/cover no-repeat;opacity:0;animation:fondo 24s linear infinite}
+.fondos div{position:absolute;inset:-4%;background:center/cover no-repeat;opacity:0;animation:fondo 32s linear infinite}
 .fondos div:nth-child(1){background-image:url(/img/bim-simu/faena-a-pie.webp)}
 .fondos div:nth-child(2){background-image:url(/img/bim-simu/pipe-rack-dron.webp);animation-delay:8s}
 .fondos div:nth-child(3){background-image:url(/img/bim-simu/cabina-camioneta.webp);animation-delay:16s}
-@keyframes fondo{0%{opacity:0;transform:scale(1.04) translateX(2.5%)}5%{opacity:1}33%{opacity:1}39%{opacity:0;transform:scale(1.12) translateX(-2.5%)}100%{opacity:0;transform:scale(1.12) translateX(-2.5%)}}
+.fondos div:nth-child(4){background-image:url(/img/bim-simu/interferencia.webp);animation-delay:24s}
+@keyframes fondo{0%{opacity:0;transform:scale(1.04) translateX(2.5%)}4%{opacity:1}25%{opacity:1}29%{opacity:0;transform:scale(1.12) translateX(-2.5%)}100%{opacity:0;transform:scale(1.12) translateX(-2.5%)}}
 @media(prefers-reduced-motion:reduce){.fondos div{animation:none}.fondos div:nth-child(1){opacity:1}}
 .acc{max-width:var(--lienzo);width:100%;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,430px);gap:clamp(28px,5vw,80px);align-items:center}
 .acc .eyebrow{font-size:14px;font-weight:600;letter-spacing:.04em;opacity:.8;margin-bottom:12px}
@@ -196,7 +197,7 @@ kbd{font:600 13px var(--f);padding:3px 8px;border-radius:7px;background:rgba(127
 </header>
 
 <section id="acceso">
-  <div class="fondos" aria-hidden="true"><div></div><div></div><div></div></div>
+  <div class="fondos" aria-hidden="true"><div></div><div></div><div></div><div></div></div>
   <div class="acc">
     <div>
       <div class="eyebrow">BIM-SIMU · Simulador de faena</div>
