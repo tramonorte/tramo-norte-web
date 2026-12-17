@@ -39,7 +39,20 @@ p{margin:.5em 0;text-wrap:pretty}
 
 /* ---------- acceso ---------- */
 #acceso{min-height:100vh;min-height:100svh;position:relative;display:grid;align-items:center;padding:calc(var(--u)*120) max(4vw,16px) 48px;color:#fff;isolation:isolate}
-#acceso::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(14,16,19,.78),rgba(14,16,19,.35) 55%,rgba(14,16,19,.15)),url(/img/proyectos/simulacion-minera/01.webp) center/cover}
+#acceso::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(14,16,19,.8),rgba(14,16,19,.4) 55%,rgba(14,16,19,.18))}
+.fondos{position:absolute;inset:0;z-index:-2;overflow:hidden;background:#1d1d1f}
+.fondos div{position:absolute;inset:-4%;background:center/cover no-repeat;opacity:0;animation:fondo 24s linear infinite}
+.fondos div:nth-child(1){background-image:url(/img/bim-simu/faena-a-pie.webp)}
+.fondos div:nth-child(2){background-image:url(/img/bim-simu/pipe-rack-dron.webp);animation-delay:8s}
+.fondos div:nth-child(3){background-image:url(/img/bim-simu/cabina-camioneta.webp);animation-delay:16s}
+@keyframes fondo{0%{opacity:0;transform:scale(1.04) translateX(2.5%)}5%{opacity:1}33%{opacity:1}39%{opacity:0;transform:scale(1.12) translateX(-2.5%)}100%{opacity:0;transform:scale(1.12) translateX(-2.5%)}}
+.carrusel{position:relative;border-radius:24px;overflow:hidden;box-shadow:0 30px 70px rgba(0,0,0,.18);aspect-ratio:1800/790;background:#1d1d1f}
+.carrusel .pista{display:flex;height:100%;transition:transform .9s cubic-bezier(.65,0,.35,1)}
+.carrusel img{flex:0 0 100%;width:100%;height:100%;object-fit:cover;border-radius:0!important;box-shadow:none!important}
+.carrusel .puntos{position:absolute;left:0;right:0;bottom:12px;display:flex;justify-content:center;gap:8px}
+.carrusel .puntos button{width:9px;height:9px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.5);cursor:pointer}
+.carrusel .puntos button[aria-current=true]{background:#fff;width:24px;border-radius:5px}
+@media(prefers-reduced-motion:reduce){.fondos div{animation:none}.fondos div:nth-child(1){opacity:1}.carrusel .pista{transition:none}}
 .acc{max-width:var(--lienzo);width:100%;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,430px);gap:clamp(28px,5vw,80px);align-items:center}
 .acc .eyebrow{font-size:14px;font-weight:600;letter-spacing:.04em;opacity:.8;margin-bottom:12px}
 .acc h1{font-size:clamp(36px,calc(var(--u)*56),66px);max-width:14ch}
@@ -189,6 +202,7 @@ kbd{font:600 13px var(--f);padding:3px 8px;border-radius:7px;background:rgba(127
 </header>
 
 <section id="acceso">
+  <div class="fondos" aria-hidden="true"><div></div><div></div><div></div></div>
   <div class="acc">
     <div>
       <div class="eyebrow">BIM-SIMU · Simulador de faena</div>
@@ -260,7 +274,15 @@ kbd{font:600 13px var(--f);padding:3px 8px;border-radius:7px;background:rgba(127
 
 <section class="franja" id="adelanto">
   <div class="in ade">
-    <img src="/img/bim-simu/recorrido.webp" width="1600" height="900" loading="lazy" alt="Vista del simulador BIM-SIMU: recorrido a pie por el rajo con la pala, el pipe rack y una medición de 6,01 m sobre el camino">
+    <div class="carrusel" id="carrusel" aria-roledescription="carrusel" aria-label="Vistas del simulador">
+      <div class="pista">
+        <img src="/img/bim-simu/faena-a-pie.webp" width="1799" height="794" loading="lazy" alt="Recorrido a pie por la faena junto a la pala y la camioneta">
+        <img src="/img/bim-simu/pipe-rack-dron.webp" width="1806" height="791" loading="lazy" alt="Vuelo con dron sobre el pipe rack en el desierto">
+        <img src="/img/bim-simu/cabina-camioneta.webp" width="1811" height="788" loading="lazy" alt="Vista desde la cabina de la camioneta hacia la faena">
+      </div>
+      <div class="puntos"><button aria-label="Vista 1" aria-current="true"></button><button aria-label="Vista 2"></button><button aria-label="Vista 3"></button></div>
+    </div>
+    <script>(()=>{const c=document.getElementById('carrusel'),p=c.querySelector('.pista'),b=[...c.querySelectorAll('.puntos button')];let i=0,t;const ir=n=>{i=(n+b.length)%b.length;p.style.transform=`translateX(${-i*100}%)`;b.forEach((x,k)=>x.setAttribute('aria-current',k===i))};const auto=()=>{clearInterval(t);if(!matchMedia('(prefers-reduced-motion: reduce)').matches)t=setInterval(()=>ir(i+1),4500)};b.forEach((x,k)=>x.onclick=()=>{ir(k);auto()});c.onmouseenter=()=>clearInterval(t);c.onmouseleave=auto;auto()})()</script>
     <div>
       <h2>Así se ve por dentro</h2>
       <p style="color:var(--mute)">Entra con tu cuenta y recorre la faena a tu ritmo: mide, oculta piezas y comparte la vista con tu equipo.</p>
