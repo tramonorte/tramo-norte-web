@@ -72,14 +72,14 @@ export function iniciar({ usuario, guardar }) {
     const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; return t; })();
   const matTierra = (rx, ry, col = 0xe2d6c0) => {
     const m = new THREE.MeshStandardMaterial({ color: col, roughness: 1, metalness: 0, envMapIntensity: .25 });
-    tex.load('../env/tierra.jpg', t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; m.map = t; m.needsUpdate = true; });
+    tex.load('../env/tierra-desierto.jpg', t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; m.map = t; m.needsUpdate = true; });
     return m;
   };
   const suelos = []; // superficies que también se pueden medir
   const fondo = new THREE.Mesh(new THREE.CircleGeometry(PISO + 6, 96).rotateX(-Math.PI / 2), matTierra(46, 46));
   fondo.receiveShadow = true; fondo.userData.suelo = 'Fondo del rajo'; scene.add(fondo); suelos.push(fondo);
   // bancos del rajo: 7 bancos de 12 m de alto con bermas de 10 m
-  const perfil = [new THREE.Vector2(PISO + 6, 0)]; { let r = PISO + 6, y = 0; for (let i = 0; i < 7; i++) { r += 6; y += 12; perfil.push(new THREE.Vector2(r, y)); r += 10; perfil.push(new THREE.Vector2(r, y)); } perfil.push(new THREE.Vector2(r + 900, y)); }
+  const perfil = [new THREE.Vector2(PISO + 6, 0)]; { let r = PISO + 6, y = 0; for (let i = 0; i < 7; i++) { r += 6; y += 12; perfil.push(new THREE.Vector2(r, y)); r += 10; perfil.push(new THREE.Vector2(r, y)); } perfil.push(new THREE.Vector2(r + 2700, y)); } // la meseta llega hasta el horizonte
   const RT = perfil[perfil.length - 2].x + 2; // borde superior del rajo
   const geoBancos = new THREE.LatheGeometry(perfil, 180); { // textura proyectada en planta (sin rayas radiales en la meseta)
     const p = geoBancos.attributes.position, uv = geoBancos.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + p.getY(i) * .5) / 14, (p.getZ(i) + p.getY(i) * .5) / 14); }
@@ -1055,6 +1055,7 @@ export function iniciar({ usuario, guardar }) {
     polvo.actualizar(dt, camera, box.clientHeight, Math.max(.15, scene.backgroundIntensity));
     if (!location.search.includes("sinespejo")) auto.userData.real?.userData.espejos(renderer, scene, camera, dt);
     paisaje.seguir(camera);
+    scene.background.copy(paisaje.ponerBruma(scene.fog.color, FX?.E.on ? null : renderer.toneMappingExposure)); // horizonte del cielo = bruma del terreno
     if (FX?.E.on) FX.render(); else renderer.render(scene, camera);
     for (const e of etiquetas) {
       if (CH.on) { e.el.style.display = 'none'; continue; }
