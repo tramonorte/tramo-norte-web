@@ -15,6 +15,7 @@ import { cargarCamioneta } from './camionetaReal.js';
 import { crearPolvo } from './polvo.js';
 import { crearDespiece } from './despiece.js';
 import { crearPaisaje } from './paisaje.js';
+import { crearEfectos } from './efectos.js';
 
 const $ = id => document.getElementById(id);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -518,6 +519,7 @@ export function iniciar({ usuario, guardar }) {
     if (e.target.closest && e.target.closest('input,textarea')) return;
     if (!$('dAyuda').hidden || !$('dComp').hidden) { if (e.key === 'Escape') { $('dAyuda').hidden = true; $('dComp').hidden = true; } return; }
     if (TA?.T.on) { if (e.key === 'Escape' || (e.code === 'KeyP' && !e.repeat)) TA.cerrar(); return; }
+    if (FX?.E.foto) { if (e.key === 'Escape') modoFoto(false); return; }
     if (e.key === 'Escape' && destino) { salirDestino(true); return; }
     if (['Digit1', 'Digit2', 'Digit3'].includes(e.code)) ponerModo(['pie', 'auto', 'dron'][+e.code.slice(5) - 1]);
     if (!e.repeat) {
@@ -537,7 +539,7 @@ export function iniciar({ usuario, guardar }) {
   addEventListener('blur', () => teclas.clear());
   let mira = null;
   const cv = renderer.domElement;
-  cv.addEventListener('pointerdown', e => { if (mira || TA?.T.on) return; mira = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now() }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointerdown', e => { if (mira || TA?.T.on || FX?.E.foto) return; mira = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now() }; cv.setPointerCapture(e.pointerId); });
   cv.addEventListener('pointermove', e => {
     if (!mira || e.pointerId !== mira.id) return;
     const k = tactil ? .0058 : .0042; if (P.modo === 'auto') P.orb += (e.clientX - mira.x) * k; else P.yaw += (e.clientX - mira.x) * k; P.pitch += (e.clientY - mira.y) * k;
@@ -901,11 +903,20 @@ export function iniciar({ usuario, guardar }) {
   };
 
   // ---------- foto y pantalla completa ----------
-  $('bFoto').onclick = () => {
-    renderer.render(scene, camera);
-    cv.toBlob(b => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `bim-simu-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); aviso('Foto guardada en tus descargas.', 2000); }, 'image/png');
-  };
   const simuEl = $('simu');
+  // modo foto: la cámara queda quieta y se suman cuadros con sombras suaves y oclusión hasta parecer un render
+  function bajarFoto() {
+    if (FX?.E.foto) FX.mostrarFoto(); else if (FX?.E.on) FX.render(); else renderer.render(scene, camera);
+    const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = `bim-simu-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.png`; a.click(); aviso('Foto guardada en tus descargas.', 2000);
+  }
+  function modoFoto(on) {
+    if (on && !FX) { bajarFoto(); return; }
+    if (on === !!FX.E.foto) return;
+    if (on) { teclas.clear(); viaje = null; marcar([]); $('info').hidden = true; FX.empezarFoto(tactil ? 32 : 64); $('pFoto').hidden = false; simuEl.classList.add('en-foto'); window.tnVisita?.('modo-foto'); }
+    else { FX.terminarFoto(); $('pFoto').hidden = true; simuEl.classList.remove('en-foto'); }
+  }
+  $('bFoto').onclick = () => modoFoto(true);
+  $('foBajar').onclick = bajarFoto; $('foX').onclick = () => modoFoto(false);
   $('bPantalla').onclick = () => {
     const fs = document.fullscreenElement || document.webkitFullscreenElement;
     if (fs) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
@@ -1008,6 +1019,7 @@ export function iniciar({ usuario, guardar }) {
     if (cal.listo || !palaLista || document.hidden) return;
     cal.n++; cal.t += dt; if (cal.n < 120) return;
     const fps = cal.n / cal.t; cal.n = 0; cal.t = 0;
+    if (fps < 28 && FX?.E.on) { FX.poner(false); aviso('Ajustamos los efectos a tu equipo para que el recorrido vaya fluido.', 2600); return; }
     if (fps < 28 && cal.nivel < 2) {
       cal.nivel++;
       if (cal.nivel === 1) renderer.setPixelRatio(1);
@@ -1023,20 +1035,27 @@ export function iniciar({ usuario, guardar }) {
     return !acopios.some(([ax, az, ar]) => Math.hypot(x - ax, z - az) < ar + 3);
   } });
   paisaje.alCargar(() => ponerHora(hora));
+  // efectos de cámara (brillo y color) en computadores; el modo foto funciona en todos
+  let FX = null; try { FX = crearEfectos({ renderer, scene, camera, sol, box }); FX.poner(!tactil && !location.search.includes('sinfx')); FX.tam(box.clientWidth, box.clientHeight); } catch (e) { console.error(e); FX = null; }
+  if (location.search.includes('depurar')) window.tnFX = FX;
   if (location.search.includes('depurar')) window.tnPaisaje = paisaje;
   ponerHora(13); hud();
 
-  new ResizeObserver(() => { const w = box.clientWidth, h = box.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); TA?.tam(); }).observe(box);
+  new ResizeObserver(() => { const w = box.clientWidth, h = box.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); TA?.tam(); FX?.tam(w, h); }).observe(box);
   const reloj = new THREE.Clock(); let chipT = 0;
   renderer.setAnimationLoop(() => {
     const dt = Math.min(reloj.getDelta(), .1);
     if (TA?.T.on) { TA.render(dt); return; } // despiece: solo la pala en el estudio
+    if (FX?.E.foto) { // modo foto: cámara fija, se va afinando la imagen
+      const F = FX.E.foto; if (F.n < F.total) { const k = FX.pasoFoto(); $('foBar').style.width = Math.round(k * 100) + '%'; $('foT').textContent = k < 1 ? `Calculando la luz… ${Math.round(k * 100)} %` : 'Listo: imagen terminada'; } else FX.mostrarFoto();
+      return;
+    }
     paso(dt); camara(dt);
     { const nr = destino || P.modo === 'dron' ? .6 : .1; if (camera.near !== nr) { camera.near = nr; camera.updateProjectionMatrix(); } } // más precisión de profundidad en vistas altas (terreno del rack sobre la meseta)
     polvo.actualizar(dt, camera, box.clientHeight, Math.max(.15, scene.backgroundIntensity));
     if (!location.search.includes("sinespejo")) auto.userData.real?.userData.espejos(renderer, scene, camera, dt);
     paisaje.seguir(camera);
-    renderer.render(scene, camera);
+    if (FX?.E.on) FX.render(); else renderer.render(scene, camera);
     for (const e of etiquetas) {
       if (CH.on) { e.el.style.display = 'none'; continue; }
       const d = camera.position.distanceTo(e.p);
