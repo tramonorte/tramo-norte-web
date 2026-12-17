@@ -13,6 +13,7 @@ import { cargarPersona } from './personaReal.js';
 import { cargarDron } from './dronReal.js';
 import { cargarCamioneta } from './camionetaReal.js';
 import { crearPolvo } from './polvo.js';
+import { crearDespiece } from './despiece.js';
 
 const $ = id => document.getElementById(id);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -306,7 +307,7 @@ export function iniciar({ usuario, guardar }) {
     dv.setUint32(20 + jl, bl, true); dv.setUint32(24 + jl, 0x004E4942, true); out.set(bin, 28 + jl);
     return out.buffer;
   }
-  let palaLista = false, pendiente = null;
+  let palaLista = false, pendiente = null, palaWrap = null;
   async function cargarPala() {
     const prog = $('prog'); prog.hidden = false; prog.textContent = 'Cargando la pala…';
     try {
@@ -332,7 +333,7 @@ export function iniciar({ usuario, guardar }) {
         let [col, ro, me] = [0x1f2124, .55, .35]; for (const [re, c, r2, m2] of PAL) if (re.test(raw)) { col = c; ro = r2; me = m2; break; }
         const vidrio = /glass/.test(mn);
         o.material = new THREE.MeshStandardMaterial({ color: vidrio ? 0x9db8c8 : col, roughness: vidrio ? .1 : ro, metalness: vidrio ? .1 : me, transparent: vidrio, opacity: vidrio ? .4 : 1, side: THREE.DoubleSide });
-        o.userData = { grupo: 'pala', label: limpia(lab), base: o.material.color.clone(), vidrio };
+        o.userData = { grupo: 'pala', label: limpia(lab), raw, base: o.material.color.clone(), vidrio };
         o.castShadow = o.receiveShadow = !vidrio; mallas.push(o);
       });
       const wrap = new THREE.Group(); wrap.add(gs); wrap.updateMatrixWorld(true);
@@ -346,7 +347,8 @@ export function iniciar({ usuario, guardar }) {
       // piezas sueltas lejos de la pala (aparejos de la maniobra: cadenas, gatas) quedan fuera del recorrido
       partes.forEach(([m], i) => { if (cs[i].distanceTo(med) < 25) piezas.push(m); else m.visible = false; });
       const caja = new THREE.Box3(); partes.forEach((p, i) => { if (cs[i].distanceTo(med) < 25) caja.expandByObject(p[0]); });
-      conjuntos.pala = { caja, nombre: 'Pala P&H 4100XPC' };
+      conjuntos.pala = { caja, nombre: 'Pala P&H 4100XPC' }; palaWrap = wrap;
+      if (location.search.includes('depurar')) window.tnPala = { wrap, piezas: piezas.filter(m => m.userData.grupo === 'pala'), renderer, scene, THREE };
       persona(caja.max.x + 2.5, caja.max.z + 1, 2.4, 0xff7a1a);
       palaLista = true; prog.hidden = true; rehacerSolidos(); armarEtiquetas();
       if (pendiente) { aplicarVis(pendiente); pendiente = null; }
@@ -518,12 +520,14 @@ export function iniciar({ usuario, guardar }) {
   addEventListener('keydown', e => {
     if (e.target.closest && e.target.closest('input,textarea')) return;
     if (!$('dAyuda').hidden || !$('dComp').hidden) { if (e.key === 'Escape') { $('dAyuda').hidden = true; $('dComp').hidden = true; } return; }
+    if (TA?.T.on) { if (e.key === 'Escape' || (e.code === 'KeyP' && !e.repeat)) TA.cerrar(); return; }
     if (e.key === 'Escape' && destino) { salirDestino(true); return; }
     if (['Digit1', 'Digit2', 'Digit3'].includes(e.code)) ponerModo(['pie', 'auto', 'dron'][+e.code.slice(5) - 1]);
     if (!e.repeat) {
       if (e.code === 'KeyV') camaraToggle();
       if (e.code === 'KeyT') destino ? salirDestino(true) : vistaGeneral();
       if (e.code === 'KeyI') modoChoques(!CH.on);
+      if (e.code === 'KeyP') abrirTaller();
       if (e.code === 'KeyF') subirBajar();
       if (e.code === 'KeyL') { if (focosAuto) { focosAuto = false; focos = !noche; } else focos = !focos; aviso('Luces de la camioneta: ' + (focos ? 'encendidas' : 'apagadas'), 1500); hud(); }
       if (e.code === 'KeyB') { baliza = !baliza; aviso('Baliza: ' + (baliza ? 'encendida' : 'apagada'), 1500); hud(); }
@@ -536,7 +540,7 @@ export function iniciar({ usuario, guardar }) {
   addEventListener('blur', () => teclas.clear());
   let mira = null;
   const cv = renderer.domElement;
-  cv.addEventListener('pointerdown', e => { if (mira) return; mira = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now() }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointerdown', e => { if (mira || TA?.T.on) return; mira = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now() }; cv.setPointerCapture(e.pointerId); });
   cv.addEventListener('pointermove', e => {
     if (!mira || e.pointerId !== mira.id) return;
     const k = tactil ? .0058 : .0042; if (P.modo === 'auto') P.orb += (e.clientX - mira.x) * k; else P.yaw += (e.clientX - mira.x) * k; P.pitch += (e.clientY - mira.y) * k;
@@ -548,7 +552,7 @@ export function iniciar({ usuario, guardar }) {
     if (clic && e.type === 'pointerup') accion(e.clientX, e.clientY);
   };
   cv.addEventListener('pointerup', soltar); cv.addEventListener('pointercancel', soltar);
-  cv.addEventListener('wheel', e => { e.preventDefault(); const a = adelante(); const d = -Math.sign(e.deltaY) * (P.modo === 'dron' ? 4 : 1.2); if (P.modo === 'dron') P.pos.addScaledVector(a, d); else mover(a.x * d, a.z * d, .35); }, { passive: false });
+  cv.addEventListener('wheel', e => { if (TA?.T.on) return; e.preventDefault(); const a = adelante(); const d = -Math.sign(e.deltaY) * (P.modo === 'dron' ? 4 : 1.2); if (P.modo === 'dron') P.pos.addScaledVector(a, d); else mover(a.x * d, a.z * d, .35); }, { passive: false });
   // joystick táctil
   { const j = $('joy'), bola = j.querySelector('i'); let id = null;
     const pos = e => { const r = j.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } joy.x = x; joy.y = y; bola.style.transform = `translate(${x * R * .62}px,${y * R * .62}px)`; };
@@ -585,7 +589,7 @@ export function iniciar({ usuario, guardar }) {
   function infoPieza(m) {
     const b = new THREE.Box3(); conjuntoDe(m).forEach(x => b.expandByObject(x)); const s = b.getSize(V()), d = camera.position.distanceTo(b.getCenter(V()));
     const k = m.userData.grupo === 'rack' ? `Pipe rack · ${DISC[m.userData.disc]?.name || ''}` : m.userData.grupo === 'modelo' ? 'Pipe rack · modelo Revit' : m.userData.grupo === 'perfo' ? 'Equipo de perforación' : m.userData.grupo === 'equipo' ? 'Equipo de faena' : 'Pala P&H 4100XPC';
-    mostrarInfo(k, m.userData.label || 'Pieza', `${m.userData.mat ? m.userData.mat + ' · ' : ''}${fmt(Math.max(s.x, s.z))} × ${fmt(Math.min(s.x, s.z))} × ${fmt(s.y)} m (largo × ancho × alto) · a ${fmt(d, 0)} m de ti`);
+    mostrarInfo(k, m.userData.label || 'Pieza', `${m.userData.mat ? m.userData.mat + ' · ' : ''}${fmt(Math.max(s.x, s.z))} × ${fmt(Math.min(s.x, s.z))} × ${fmt(s.y)} m (largo × ancho × alto) · a ${fmt(d, 0)} m de ti${m.userData.grupo === 'pala' ? ' · Botón Despiece (P) para verla por partes' : ''}`);
   }
   function mostrarInfo(k, t, p) { $('infoK').textContent = k; $('infoT').textContent = t; $('infoP').textContent = p; $('info').hidden = false; }
   function accion(x, y) {
@@ -675,6 +679,18 @@ export function iniciar({ usuario, guardar }) {
     }
   }
   $('bChoques').onclick = () => modoChoques(!CH.on);
+  // ---------- despiece de la pala: la pala sola en un estudio, por conjuntos, con medidas y ficha ----------
+  let TA = null;
+  async function abrirTaller() {
+    if (!palaLista) { aviso('La pala aún se está cargando. Prueba en unos segundos.'); return; }
+    if (CH.on) await modoChoques(false); if (destino) salirDestino(true); if (rayosX) ponerRayos(false);
+    if (corte.on) $('bCorte').onclick();
+    marcar([]); $('info').hidden = true; teclas.clear(); viaje = null;
+    TA ||= crearDespiece({ renderer, box, wrap: palaWrap, piezas: piezas.filter(m => m.userData.grupo === 'pala'), alSalir: () => { $('bTaller').setAttribute('aria-pressed', false); reloj.getDelta(); } });
+    if (location.search.includes('depurar')) window.tnTaller = TA;
+    if (await TA.abrir()) { $('bTaller').setAttribute('aria-pressed', true); window.tnVisita?.('despiece-pala'); }
+  }
+  $('bTaller').onclick = () => TA?.T.on ? TA.cerrar() : abrirTaller();
   $('chLista').onclick = e => { const b = e.target.closest('button'); if (b) elegirChoque(+b.dataset.i, true); };
   $('chAnt').onclick = () => elegirChoque(CH.sel - 1, true); $('chSig').onclick = () => elegirChoque(CH.sel + 1, true); $('chX').onclick = () => modoChoques(false);
   function etiquetasChoques(t) {
@@ -1004,10 +1020,11 @@ export function iniciar({ usuario, guardar }) {
   }
   ponerHora(13); hud();
 
-  new ResizeObserver(() => { const w = box.clientWidth, h = box.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }).observe(box);
+  new ResizeObserver(() => { const w = box.clientWidth, h = box.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); TA?.tam(); }).observe(box);
   const reloj = new THREE.Clock(); let chipT = 0;
   renderer.setAnimationLoop(() => {
     const dt = Math.min(reloj.getDelta(), .1);
+    if (TA?.T.on) { TA.render(dt); return; } // despiece: solo la pala en el estudio
     paso(dt); camara(dt);
     { const nr = destino || P.modo === 'dron' ? .6 : .1; if (camera.near !== nr) { camera.near = nr; camera.updateProjectionMatrix(); } } // más precisión de profundidad en vistas altas (terreno del rack sobre la meseta)
     polvo.actualizar(dt, camera, box.clientHeight, Math.max(.15, scene.backgroundIntensity));
