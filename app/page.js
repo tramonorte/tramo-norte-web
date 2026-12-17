@@ -83,10 +83,10 @@ export default function Home() {
       <Hero />
 
       <section className="somos" id="quienes-somos">
-        <h2 className="anim">Somos un estudio de <b>Arquitectura y soluciones BIM</b> con sede en Antofagasta, Chile.</h2>
+        <h2 className="anim">Somos un estudio de <b>arquitectura, ingeniería y soluciones BIM</b> para proyectos industriales, de infraestructura y edificación, con sede en Antofagasta, Chile.</h2>
         <div className="anim somos-caja" style={{ '--d': '0.15s' }}>
           <p>En Tramo Norte entendemos que cada proyecto es un camino. Nuestro trabajo es ayudarte a recorrerlo con claridad, confianza y dirección.</p>
-          <a className="boton" href="#contacto">Hablenos</a>
+          <a className="boton" href="#contacto">Háblenos</a>
         </div>
       </section>
 
