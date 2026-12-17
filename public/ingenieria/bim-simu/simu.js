@@ -16,7 +16,8 @@ import { crearPolvo } from './polvo.js';
 import { crearDespiece } from './despiece.js';
 import { crearPaisaje } from './paisaje.js';
 import { crearEfectos } from './efectos.js';
-import { crearRevision } from './revision.js';
+import { crearRevision, DISC as DISC_REV } from './revision.js';
+import { cargarModeloPropio, comprimir, descomprimir } from './propio.js';
 
 const $ = id => document.getElementById(id);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -39,7 +40,7 @@ const NOMBRE_MODO = { pie: 'A pie', auto: 'Camioneta', dron: 'Dron' };
 let toastT;
 function aviso(t, ms = 3600) { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toastT); if (ms) toastT = setTimeout(() => e.hidden = true, ms); }
 
-export function iniciar({ usuario, guardar, obs }) {
+export function iniciar({ usuario, guardar, obs, modelos }) {
   const box = $('mundo');
   const gl = (() => { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); })();
   if (!gl) { aviso('Este navegador no tiene el 3D (WebGL) activo. Prueba con Chrome, Edge o Safari actualizados.', 0); return; }
@@ -400,6 +401,7 @@ export function iniciar({ usuario, guardar, obs }) {
       const gy = sueloEn((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2);
       if (b.max.y < gy + .35 || b.min.y > gy + 2.6) continue;
       const s = b.getSize(V()); if (Math.min(s.x, s.z) < .03 && Math.max(s.x, s.z) < .3) continue;
+      if (m.userData.grupo === 'propio' && Math.min(s.x, s.z) > 6) continue; // losas y terrenos del modelo propio no bloquean el paso
       arr.push(b.min.x, b.min.z, b.max.x, b.max.z);
     }
     solidos = new Float32Array(arr);
@@ -552,7 +554,7 @@ export function iniciar({ usuario, guardar, obs }) {
   // ---------- teclado, mirar y tocar ----------
   addEventListener('keydown', e => {
     if (e.target.closest && e.target.closest('input,textarea,select')) return;
-    if (!$('dAyuda').hidden || !$('dComp').hidden) { if (e.key === 'Escape') { $('dAyuda').hidden = true; $('dComp').hidden = true; } return; }
+    if (!$('dAyuda').hidden || !$('dComp').hidden || !$('dPropio').hidden) { if (e.key === 'Escape') { $('dAyuda').hidden = true; $('dComp').hidden = true; $('dPropio').hidden = true; } return; }
     if (TA?.T.on) { if (e.key === 'Escape' || (e.code === 'KeyP' && !e.repeat)) TA.cerrar(); return; }
     if (FX?.E.foto) { if (e.key === 'Escape') modoFoto(false); return; }
     if (e.key === 'Escape' && destino) { salirDestino(true); return; }
@@ -623,6 +625,7 @@ export function iniciar({ usuario, guardar, obs }) {
   }
   function infoPieza(m) {
     const b = new THREE.Box3(); conjuntoDe(m).forEach(x => b.expandByObject(x)); const s = b.getSize(V()), d = camera.position.distanceTo(b.getCenter(V()));
+    if (m.userData.grupo === 'propio') { const u = m.userData; mostrarInfo('Tu modelo' + (u.nivel ? ' · ' + u.nivel : ''), u.label, `${DISC_REV[u.disc] || ''} · ${fmt(Math.max(s.x, s.z))} × ${fmt(Math.min(s.x, s.z))} × ${fmt(s.y)} m (largo × ancho × alto)${u.guid ? ' · GUID ' + u.guid : ''} · a ${fmt(d, 0)} m de ti`); return; }
     const k = m.userData.grupo === 'rack' ? `Pipe rack · ${DISC[m.userData.disc]?.name || ''}` : m.userData.grupo === 'modelo' ? 'Pipe rack · modelo Revit' : m.userData.grupo === 'perfo' ? 'Equipo de perforación' : m.userData.grupo === 'equipo' ? 'Equipo de faena' : 'Pala P&H 4100XPC';
     mostrarInfo(k, m.userData.label || 'Pieza', `${m.userData.mat ? m.userData.mat + ' · ' : ''}${fmt(Math.max(s.x, s.z))} × ${fmt(Math.min(s.x, s.z))} × ${fmt(s.y)} m (largo × ancho × alto) · a ${fmt(d, 0)} m de ti${m.userData.grupo === 'pala' ? ' · Botón Despiece (P) para verla por partes' : ''}`);
   }
@@ -749,6 +752,51 @@ export function iniciar({ usuario, guardar, obs }) {
     marcar([]); await REV.poner(on);
   }
   $('bRev').onclick = () => modoRevision(!REV?.R.on);
+  // ---------- modelo propio: el usuario sube su IFC / FBX / GLB y lo recorre con todas las herramientas (propio.js) ----------
+  const SITIO = V(330, MESETA, -380); // meseta libre al oriente de la explanada
+  let PROPIO = null;
+  function quitarPropio() {
+    if (!PROPIO) return; if (REV?.R.on) modoRevision(false);
+    scene.remove(PROPIO.grupo);
+    for (const m of PROPIO.piezas) { const i = piezas.indexOf(m); if (i >= 0) piezas.splice(i, 1); m.geometry.dispose(); m.material.dispose(); }
+    delete conjuntos.propio; PROPIO = null; rehacerSolidos(); armarEtiquetas(); $('ppQuitar').hidden = true;
+  }
+  async function abrirPropio(file, guardarlo) {
+    const est = $('ppEstado'), prog = $('prog'), av = t => { est.textContent = t; prog.hidden = false; prog.textContent = t; };
+    try {
+      const r = await cargarModeloPropio(file, { sitio: V(SITIO.x, sueloEn(SITIO.x, SITIO.z), SITIO.z), unidad: $('ppUnid').value, avance: av });
+      quitarPropio(); marcar([]); if (rayosX) ponerRayos(false);
+      PROPIO = r; scene.add(r.grupo); piezas.push(...r.piezas);
+      conjuntos.propio = { caja: new THREE.Box3().setFromObject(r.grupo), nombre: 'Tu modelo · ' + r.nombre.replace(/\.[^.]+$/, ''), lejos: 3000 };
+      rehacerSolidos(); armarEtiquetas(); prog.hidden = true; $('ppQuitar').hidden = false;
+      est.textContent = `Abierto: ${r.n} elementos · ${fmt(r.tam.x, 1)} × ${fmt(r.tam.z, 1)} × ${fmt(r.tam.y, 1)} m.`;
+      $('dPropio').hidden = true; if (destino) salirDestino(); ponerModo('dron', true); irA('propio');
+      aviso(`Tu modelo está en la meseta (${r.n} elementos). Usa las herramientas como en el resto de la faena; la revisión (R) lo ordena por nivel.`, 5000);
+      window.tnVisita?.('modelo-propio');
+      if (guardarlo && modelos) {
+        try { av('Guardando en tu cuenta…'); await modelos.subir(await comprimir(file), file.name); prog.hidden = true; est.textContent += ' Guardado en tu cuenta.'; listarModelos(); }
+        catch (e) { console.error(e); prog.hidden = true; aviso('Se abrió, pero no se pudo guardar en tu cuenta' + (/size|large|exceed/i.test(e.message || '') ? ': supera los 50 MB comprimido.' : '.')); }
+      }
+    } catch (e) { console.error(e); prog.hidden = true; est.textContent = 'No se pudo abrir: ' + (e.message || e); }
+  }
+  async function listarModelos() {
+    const ul = $('ppLista'); if (!modelos) { ul.innerHTML = ''; return; }
+    try {
+      const l = await modelos.listar();
+      ul.innerHTML = l.length ? '<li class="pptit">Guardados en tu cuenta</li>' + l.map(f => `<li><span>${esc(f.nombre)}<small>${f.bytes ? fmt(f.bytes / 1048576, 1) + ' MB · ' : ''}${new Date(f.fecha).toLocaleDateString('es-CL')}</small></span><button class="btn" data-abrir="${esc(f.ruta)}" data-n="${esc(f.nombre)}">Abrir</button><button class="btn sec" data-borrar="${esc(f.ruta)}" aria-label="Borrar ${esc(f.nombre)}">Borrar</button></li>`).join('') : '';
+    } catch (e) { ul.innerHTML = ''; }
+  }
+  $('ppLista').onclick = async e => {
+    const a = e.target.closest('[data-abrir]'), b = e.target.closest('[data-borrar]');
+    if (a) { $('ppEstado').textContent = 'Descargando tu modelo…'; try { await abrirPropio(await descomprimir(await modelos.bajar(a.dataset.abrir), a.dataset.n), false); } catch (er) { $('ppEstado').textContent = 'No se pudo descargar el modelo.'; } }
+    if (b && confirm('¿Borrar este modelo de tu cuenta?')) { try { await modelos.borrar(b.dataset.borrar); listarModelos(); } catch (er) { aviso('No se pudo borrar.'); } }
+  };
+  $('bPropio').onclick = () => { $('dPropio').hidden = false; $('ppEstado').textContent = ''; listarModelos(); };
+  $('ppCerrar').onclick = () => $('dPropio').hidden = true;
+  $('ppQuitar').onclick = () => { quitarPropio(); aviso('Quitaste tu modelo de la escena. Sigue guardado en tu cuenta.', 2200); };
+  $('ppArchivo').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) abrirPropio(f, true); };
+  { const z = $('ppZona'); z.addEventListener('dragover', e => { e.preventDefault(); z.classList.add('sobre'); }); z.addEventListener('dragleave', () => z.classList.remove('sobre'));
+    z.addEventListener('drop', e => { e.preventDefault(); z.classList.remove('sobre'); const f = e.dataTransfer.files[0]; if (f) abrirPropio(f, true); }); }
   $('chLista').onclick = e => { const b = e.target.closest('button'); if (b) elegirChoque(+b.dataset.i, true); };
   $('chAnt').onclick = () => elegirChoque(CH.sel - 1, true); $('chSig').onclick = () => elegirChoque(CH.sel + 1, true); $('chX').onclick = () => modoChoques(false);
   function etiquetasChoques(t) {

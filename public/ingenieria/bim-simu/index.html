@@ -150,6 +150,11 @@ body.en-simu .tn-cab,body.en-simu #acceso,body.en-simu .franja,body.en-simu .tn-
 .eti.choque{pointer-events:auto;cursor:pointer;padding:4px}.eti.choque.sel{background:rgba(120,14,10,.88);color:#fff;padding:6px 12px}.eti.choque.sel small{color:#ffb4ae}
 #simu.en-choques .mapa{display:none}
 #simu.en-rev .mapa{display:none}
+.ppzona{display:grid;gap:4px;place-items:center;text-align:center;margin-top:14px;padding:26px 16px;border-radius:18px;background:rgba(127,127,127,.1);box-shadow:inset 0 0 0 2px rgba(127,127,127,.22);cursor:pointer}
+.ppzona b{font-size:16px}.ppzona span{font-size:13px;color:var(--mute)}.ppzona.sobre,.ppzona:hover{background:rgba(255,176,32,.16)}.ppzona:focus-within{outline:2px solid var(--blue)}
+.dlg select{font:14px var(--f);min-height:40px;padding:0 12px;border-radius:12px;border:0;background:rgba(127,127,127,.14);color:var(--ink)}
+.pplista{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}.pplista li{display:flex;align-items:center;gap:8px}.pplista li.pptit{font-size:12px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.pplista li>span{flex:1;min-width:0;display:grid;font-size:14px;overflow:hidden;text-overflow:ellipsis}.pplista small{color:var(--mute);font-size:12px}.pplista .btn{min-height:34px;font-size:13px;padding:0 12px}
 .rev .chbot{display:flex;gap:6px;flex:none}.rev .chbot .btn{min-height:36px;font-size:13px;padding:0 14px;background:rgba(29,29,31,.88);color:#fff}.rev .chbot .btn.sec{background:rgba(29,29,31,.08);color:var(--ink)}
 .rev .pinfo{max-height:58%;overflow:auto}.rev .pinfo p b{display:inline;font-size:inherit;margin:0}
 .rvfila{display:flex;align-items:center;gap:8px;margin:7px 0 0}.rvfila>span{width:68px;flex:none;font-size:12px;color:var(--mute)}
@@ -345,6 +350,7 @@ kbd{font:600 13px var(--f);padding:3px 8px;border-radius:7px;background:rgba(127
     <hr>
     <button class="btn" id="bRayos" aria-pressed="false" aria-label="Rayos X"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 15l5-5 4 4 3-3 4 4"/></svg></button>
     <button class="btn" id="bChoques" aria-pressed="false" aria-label="Interferencias del modelo (I)" title="Interferencias (I)"><svg viewBox="0 0 24 24"><path d="M12 3 2.5 20h19z"/><path d="M12 9.5v5M12 17.3v.2"/></svg></button>
+    <button class="btn" id="bPropio" aria-label="Subir tu propio modelo (IFC, FBX, GLB)" title="Tu propio modelo (IFC)"><svg viewBox="0 0 24 24"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z"/><path d="M12 15V8.5M9 11l3-3 3 3"/></svg></button>
     <button class="btn" id="bRev" aria-pressed="false" aria-label="Revisión técnica: marcar errores y sacar informe (R)" title="Revisión técnica (R)"><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><path d="M9.5 10l1.8 1.8 3.4-3.6"/></svg></button>
     <button class="btn" id="bTaller" aria-pressed="false" aria-label="Despiece de la pala (P)" title="Despiece de la pala (P)"><svg viewBox="0 0 24 24"><path d="M8 3.5 12 5.6v4.3L8 12 4 9.9V5.6zM16 12l4 2.1v4.3L16 20.5l-4-2.1v-4.3z"/><path d="M4 5.6 8 7.8l4-2.2M12 14.1l4 2.2 4-2.2M8 7.8V12M16 16.3v4.2M13.5 10.5l1.5 1.5"/></svg></button>
     <button class="btn" id="bTodo" aria-label="Mostrar todo"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/></svg></button>
@@ -408,6 +414,17 @@ kbd{font:600 13px var(--f);padding:3px 8px;border-radius:7px;background:rgba(127
       </div>
       <p style="color:var(--mute);font-size:15px">Herramientas a la izquierda: identificar, medir, ocultar y aislar piezas, rayos X, compartir y guardar, cámara, hora del día, corte de sección, foto y pantalla completa.</p>
       <div class="fila"><button class="btn primary" id="bEmpezar">Empezar el recorrido</button><button class="btn" id="bRetomar" hidden>Retomar sesión guardada</button></div>
+    </div>
+  </div>
+  <div class="ov dlg" id="dPropio" hidden>
+    <div class="card glass" role="dialog" aria-modal="true" aria-labelledby="ppT">
+      <h2 id="ppT">Tu propio modelo</h2>
+      <p style="color:var(--mute);font-size:15px">Sube tu modelo <b>IFC</b> (Revit, Tekla, Archicad…), un federado de Navisworks exportado a <b>FBX</b>, o un <b>GLB</b>. Se abre en tu navegador y se guarda solo en tu cuenta. Podrás recorrerlo a pie, en camioneta o en dron, medir, cortar, revisar y sacar el informe por nivel y disciplina.</p>
+      <label class="ppzona" id="ppZona"><input type="file" id="ppArchivo" accept=".ifc,.fbx,.glb,.gltf" hidden><b>Elige o arrastra tu archivo</b><span>IFC · FBX · GLB · hasta 50 MB comprimido</span></label>
+      <div class="fila"><select id="ppUnid" aria-label="Unidades del archivo"><option value="auto">Unidades: automático</option><option value="m">Metros</option><option value="cm">Centímetros</option><option value="mm">Milímetros</option><option value="ft">Pies</option><option value="in">Pulgadas</option></select></div>
+      <p id="ppEstado" aria-live="polite" style="color:var(--mute);font-size:14px;min-height:1.2em;margin:10px 0 0"></p>
+      <ul class="pplista" id="ppLista"></ul>
+      <div class="fila"><button class="btn" id="ppQuitar" hidden>Quitar mi modelo de la escena</button><button class="btn" id="ppCerrar">Cerrar</button></div>
     </div>
   </div>
   <div class="ov dlg" id="dComp" hidden>
