@@ -791,12 +791,20 @@ export function iniciar({ usuario, guardar, obs, modelos }) {
     if (a) { $('ppEstado').textContent = 'Descargando tu modelo…'; try { await abrirPropio(await descomprimir(await modelos.bajar(a.dataset.abrir), a.dataset.n), false); } catch (er) { $('ppEstado').textContent = 'No se pudo descargar el modelo.'; } }
     if (b && confirm('¿Borrar este modelo de tu cuenta?')) { try { await modelos.borrar(b.dataset.borrar); listarModelos(); } catch (er) { aviso('No se pudo borrar.'); } }
   };
-  $('bPropio').onclick = () => { $('dPropio').hidden = false; $('ppEstado').textContent = ''; listarModelos(); };
+  // subir un modelo propio es un servicio: la cuenta la habilita Tramo Norte (tabla bimsimu_habilitados)
+  let habilitado = false;
+  async function verHabilitado() {
+    try { habilitado = !!(modelos && await modelos.habilitado()); } catch (e) { habilitado = false; }
+    $('ppZona').hidden = $('ppUnidF').hidden = !habilitado; $('ppBloq').hidden = habilitado;
+    const c = usuario?.email || '';
+    $('ppMail').href = 'mailto:tramonorte.contacto@gmail.com?subject=' + encodeURIComponent('BIM-SIMU: quiero subir mi propio modelo') + '&body=' + encodeURIComponent(`Hola Tramo Norte:\n\nMe interesa cargar mi propio modelo en BIM-SIMU.\n\nCuenta BIM-SIMU: ${c}\nEmpresa: ${usuario?.meta?.empresa || ''}\nFormato (IFC / FBX / GLB) y tamaño aproximado: \nProyecto: \n\nGracias.`);
+  }
+  $('bPropio').onclick = () => { $('dPropio').hidden = false; $('ppEstado').textContent = ''; verHabilitado(); listarModelos(); };
   $('ppCerrar').onclick = () => $('dPropio').hidden = true;
   $('ppQuitar').onclick = () => { quitarPropio(); aviso('Quitaste tu modelo de la escena. Sigue guardado en tu cuenta.', 2200); };
-  $('ppArchivo').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) abrirPropio(f, true); };
+  $('ppArchivo').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f && habilitado) abrirPropio(f, true); };
   { const z = $('ppZona'); z.addEventListener('dragover', e => { e.preventDefault(); z.classList.add('sobre'); }); z.addEventListener('dragleave', () => z.classList.remove('sobre'));
-    z.addEventListener('drop', e => { e.preventDefault(); z.classList.remove('sobre'); const f = e.dataTransfer.files[0]; if (f) abrirPropio(f, true); }); }
+    z.addEventListener('drop', e => { e.preventDefault(); z.classList.remove('sobre'); const f = e.dataTransfer.files[0]; if (f && habilitado) abrirPropio(f, true); }); }
   $('chLista').onclick = e => { const b = e.target.closest('button'); if (b) elegirChoque(+b.dataset.i, true); };
   $('chAnt').onclick = () => elegirChoque(CH.sel - 1, true); $('chSig').onclick = () => elegirChoque(CH.sel + 1, true); $('chX').onclick = () => modoChoques(false);
   function etiquetasChoques(t) {
