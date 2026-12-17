@@ -103,7 +103,7 @@ body.en-simu .tn-cab,body.en-simu #acceso,body.en-simu .franja,body.en-simu .tn-
 .herr button[aria-pressed=true]{background:#1d1d1f;color:#fff}
 [data-tema=oscuro] .herr button[aria-pressed=true]{background:#e6ebf0;color:#0e1013}
 .herr hr{width:60%;border:0;border-top:1px solid rgba(127,127,127,.3);margin:4px auto}
-.herr .btn{padding:0;width:46px;min-height:0;height:clamp(24px,calc((100vh - 150px) / 21),44px)}
+.herr .btn{padding:0;width:46px;min-height:0;height:clamp(24px,calc((100vh - 150px) / 22),44px)}
 .herr .btn::after{content:attr(aria-label);position:absolute;left:54px;top:50%;transform:translateY(-50%);padding:6px 12px;border-radius:10px;background:#1d1d1f;color:#fff;font-size:13px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .15s;white-space:nowrap}
 .herr .btn:hover::after,.herr .btn:focus-visible::after{opacity:1}
 .info{left:72px;bottom:16px;max-width:min(420px,calc(100% - 300px));border-radius:22px;padding:14px 18px}
@@ -165,6 +165,17 @@ body.en-simu .tn-cab,body.en-simu #acceso,body.en-simu .franja,body.en-simu .tn-
 .rev select,.rev textarea,.rev input{font:inherit;font-size:13px;color:var(--ink);background:rgba(255,255,255,.6);border:0;border-radius:10px;padding:6px 9px;box-shadow:inset 0 0 0 1px rgba(29,29,31,.1)}
 [data-tema=oscuro] .rev select,[data-tema=oscuro] .rev textarea,[data-tema=oscuro] .rev input{background:rgba(255,255,255,.08)}
 .rev textarea,.rev .pinfo input{width:100%;box-sizing:border-box;margin-top:8px;resize:vertical;display:block}.rev .pinfo select{flex:1}
+.ackpi{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;flex:none}.ackpi button{all:unset;cursor:pointer;display:grid;gap:1px;padding:6px 8px;border-radius:12px;background:rgba(29,29,31,.06);font-size:11px;color:var(--mute);box-shadow:inset 3px 0 0 var(--c)}.ackpi button b{font-size:17px;color:var(--c)}.ackpi button[aria-pressed=true]{background:rgba(29,29,31,.14)}.ackpi button:focus-visible{outline:2px solid var(--blue)}
+.acform{max-height:46vh;overflow-y:auto;flex:none}.acc{display:grid;gap:2px;margin-top:6px;min-width:0}.acc>span{font-size:11.5px;color:var(--mute)}.acc input,.acc select,.acc textarea{width:100%;min-width:0}.acdos{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.acsem{display:flex;align-items:center;gap:8px;margin:6px 0 2px;font-size:13px;font-weight:600;color:var(--c)}.acsem span{width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 22%,transparent)}
+.acsec{margin-top:12px;padding-top:8px;border-top:1px solid rgba(127,127,127,.22)}.acsec .k small{font-weight:400;color:var(--mute)}.acnota{font-size:12px;color:var(--mute);margin:8px 0 0}
+.acdocs,.achist{list-style:none;margin:6px 0;padding:0;display:grid;gap:4px}.acdocs li{display:flex;align-items:center;gap:6px;font-size:12.5px}.acdocs small{color:var(--mute);margin-left:auto}.aclink{all:unset;cursor:pointer;text-decoration:underline;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.acx{all:unset;cursor:pointer;width:20px;text-align:center;color:var(--mute)}
+.acsubir{min-height:34px;font-size:13px;cursor:pointer;margin-top:4px}.achist li{font-size:12px;padding:6px 8px;border-radius:10px;background:rgba(29,29,31,.05)}.achist .tg{font-size:10.5px;font-weight:600;padding:1px 7px;border-radius:99px;background:rgba(29,29,31,.08)}.achist small{color:var(--mute)}
+.acreg{margin-top:6px;padding:8px;border-radius:12px;background:rgba(29,29,31,.05)}.acreg textarea{width:100%;margin-top:6px}
+.act .acc{display:block;margin-top:6px}.act .acc>span{display:block;width:auto;font-size:11.5px;color:var(--mute);margin:0 0 2px}.act .acc input,.act .acc select,.act .acc textarea{display:block;width:100%;box-sizing:border-box;margin-top:0}.act .acform{max-height:50vh}
+.acsw{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);flex:none}
+.acdot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none;margin-right:6px}.aclista button{display:flex;align-items:center}.aclista small{margin-left:auto;padding-left:6px;white-space:nowrap;font-weight:600}
+.acpin{display:flex;align-items:center;font-size:12px;font-weight:600;cursor:pointer}.acpin small{display:block;font-weight:400;color:var(--mute);margin-left:6px}
 .rvfil{display:flex;gap:6px;flex:none}.rvfil select{flex:1;min-width:0}
 .rvlista li.rvz{font-weight:700;font-size:13px;padding:8px 8px 2px}.rvlista li.rvd{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);padding:4px 8px 2px}
 .rvlista .rvt{display:grid;min-width:0}.rvlista .rvt em{font-style:normal;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -353,6 +364,7 @@ kbd{font:600 13px var(--f);padding:3px 8px;border-radius:7px;background:rgba(127
     <button class="btn" id="bChoques" aria-pressed="false" aria-label="Interferencias del modelo (I)" title="Interferencias (I)"><svg viewBox="0 0 24 24"><path d="M12 3 2.5 20h19z"/><path d="M12 9.5v5M12 17.3v.2"/></svg></button>
     <button class="btn" id="bPropio" aria-label="Subir tu propio modelo (IFC, FBX, GLB)" title="Tu propio modelo (IFC)"><svg viewBox="0 0 24 24"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z"/><path d="M12 15V8.5M9 11l3-3 3 3"/></svg></button>
     <button class="btn" id="bRev" aria-pressed="false" aria-label="Revisión técnica: marcar errores y sacar informe (R)" title="Revisión técnica (R)"><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><path d="M9.5 10l1.8 1.8 3.4-3.6"/></svg></button>
+    <button class="btn" id="bAct" aria-pressed="false" aria-label="Gestión de activos: fichas, documentos y mantenciones (G)" title="Gestión de activos (G)"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/><circle cx="17" cy="17" r="3.2" fill="currentColor" stroke="none" opacity=".35"/></svg></button>
     <button class="btn" id="bTaller" aria-pressed="false" aria-label="Despiece de la pala (P)" title="Despiece de la pala (P)"><svg viewBox="0 0 24 24"><path d="M8 3.5 12 5.6v4.3L8 12 4 9.9V5.6zM16 12l4 2.1v4.3L16 20.5l-4-2.1v-4.3z"/><path d="M4 5.6 8 7.8l4-2.2M12 14.1l4 2.2 4-2.2M8 7.8V12M16 16.3v4.2M13.5 10.5l1.5 1.5"/></svg></button>
     <button class="btn" id="bTodo" aria-label="Mostrar todo"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/></svg></button>
     <button class="btn" id="bBorrar" aria-label="Borrar medidas"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button>
@@ -379,6 +391,12 @@ kbd{font:600 13px var(--f);padding:3px 8px;border-radius:7px;background:rgba(127
     <div class="rvfil"><select id="rvEst" aria-label="Estado"><option value="">Todas</option><option value="abierta">Abiertas</option><option value="resuelta">Resueltas</option></select><select id="rvFDisc" aria-label="Disciplina"></select></div>
     <ul class="plista rvlista" id="rvLista"></ul>
     <div class="chbot"><button class="btn" id="rvPdf">Informe PDF</button><button class="btn sec" id="rvCsv">Excel</button><button class="btn sec" id="rvX">Salir</button></div></div>
+  <div class="ov plano rev act glass" id="pAct" hidden aria-label="Gestión de activos"><h3>Gestión de activos <small><span id="acN">0</span> activos</small></h3>
+    <div class="ackpi" id="acKpi"></div>
+    <div class="pinfo acform" id="acForm" aria-live="polite"></div>
+    <label class="acsw"><input type="checkbox" id="acColor" checked> Colorear el modelo según la mantención</label>
+    <ul class="plista rvlista aclista" id="acLista"></ul>
+    <div class="chbot"><button class="btn" id="acPlan">Plan PDF</button><button class="btn sec" id="acCsv">Excel</button><button class="btn sec" id="acMax">Maximo / SAP</button><button class="btn sec" id="acX">Salir</button></div></div>
   <div class="ov plano taller glass" id="pTaller" hidden aria-label="Despiece de la pala"><h3>Despiece de la pala <small>Arrastra para girar</small></h3>
     <div class="tasep"><label for="taSep">Separar piezas</label><input type="range" id="taSep" min="0" max="1" step=".01" value="0"><button class="btn" id="taArmar">Separar</button></div>
     <div class="chbot"><button class="btn sec" id="taGiro" aria-pressed="false">Girar solo</button><button class="btn sec" id="taColor" aria-pressed="false">Color por conjunto</button><button class="btn" id="taX">Salir</button></div>
@@ -406,6 +424,7 @@ kbd{font:600 13px var(--f);padding:3px 8px;border-radius:7px;background:rgba(127
         <span><kbd>L</kbd> / <kbd>B</kbd></span><span>Luces y baliza de la camioneta</span>
         <span><kbd>Clic</kbd></span><span>Usar la herramienta elegida sobre una pieza</span>
         <span><kbd>R</kbd></span><span>Revisión técnica: marcar errores o notas y sacar el informe</span>
+        <span><kbd>G</kbd></span><span>Gestión de activos: fichas, documentos, mantenciones y código QR</span>
       </div>
       <div class="teclas solo-tactil">
         <span><kbd>Joystick</kbd></span><span>Moverse (abajo a la izquierda)</span>

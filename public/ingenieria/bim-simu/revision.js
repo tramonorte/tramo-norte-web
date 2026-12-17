@@ -307,5 +307,5 @@ export function crearRevision({ piezas, conjuntoDe, proyectar, sueloEn, zonaTerr
   }
   $('rvPdf').onclick = informe; $('rvCsv').onclick = csv; $('rvX').onclick = () => poner(false);
 
-  return { R, poner, tocar, etiquetas, pintar, elegir, informe, csv };
+  return { R, poner, tocar, etiquetas, pintar, elegir, informe, csv, zonaDe };
 }
