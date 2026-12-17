@@ -17,6 +17,7 @@ import { crearDespiece } from './despiece.js';
 import { crearPaisaje } from './paisaje.js';
 import { crearEfectos } from './efectos.js';
 import { crearRevision, DISC as DISC_REV } from './revision.js';
+import { crearActivos } from './activos.js';
 import { cargarModeloPropio, comprimir, descomprimir } from './propio.js';
 
 const $ = id => document.getElementById(id);
@@ -40,7 +41,7 @@ const NOMBRE_MODO = { pie: 'A pie', auto: 'Camioneta', dron: 'Dron' };
 let toastT;
 function aviso(t, ms = 3600) { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toastT); if (ms) toastT = setTimeout(() => e.hidden = true, ms); }
 
-export function iniciar({ usuario, guardar, obs, modelos }) {
+export function iniciar({ usuario, guardar, obs, modelos, activos }) {
   const box = $('mundo');
   const gl = (() => { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); })();
   if (!gl) { aviso('Este navegador no tiene el 3D (WebGL) activo. Prueba con Chrome, Edge o Safari actualizados.', 0); return; }
@@ -565,6 +566,7 @@ export function iniciar({ usuario, guardar, obs, modelos }) {
       if (e.code === 'KeyI') modoChoques(!CH.on);
       if (e.code === 'KeyP') abrirTaller();
       if (e.code === 'KeyR') modoRevision(!REV?.R.on);
+      if (e.code === 'KeyG') modoActivos(!ACT?.A.on);
       if (e.code === 'KeyF') subirBajar();
       if (e.code === 'KeyL') { if (focosAuto) { focosAuto = false; focos = !noche; } else focos = !focos; aviso('Luces de la camioneta: ' + (focos ? 'encendidas' : 'apagadas'), 1500); hud(); }
       if (e.code === 'KeyB') { baliza = !baliza; aviso('Baliza: ' + (baliza ? 'encendida' : 'apagada'), 1500); hud(); }
@@ -634,6 +636,7 @@ export function iniciar({ usuario, guardar, obs, modelos }) {
     const hit = tocar(x, y);
     if (destino) { if (hit) viajarA(hit.point); return; }
     if (REV?.R.on) { REV.tocar(hit); return; }
+    if (ACT?.A.on) { ACT.tocar(hit); return; }
     if (herr === 'medir') { if (hit) punto(hit.point.clone()); return; }
     if (!hit) { marcar([]); $('info').hidden = true; return; }
     const m = hit.object;
@@ -692,7 +695,7 @@ export function iniciar({ usuario, guardar, obs, modelos }) {
     if (on && !modeloListo) { aviso('El modelo del pipe rack aún se está cargando.'); return; }
     if (on && rayosX) ponerRayos(false);
     if (on && destino) salirDestino(true);
-    if (on && REV?.R.on) await modoRevision(false);
+    if (on && REV?.R.on) await modoRevision(false); if (on && ACT?.A.on) await modoActivos(false);
     CH.on = on; $('bChoques').setAttribute('aria-pressed', on); $('pChoques').hidden = !on; $('simu').classList.toggle('en-choques', on);
     if (!on) { CH.solidas = []; fantasma(false); CH.marcas.visible = false; CH.etis.forEach(e => e.el.style.display = 'none'); aviso('Saliste del visualizador de interferencias.', 1600); return; }
     try { await cargarChoques(); } catch (e) { console.error(e); aviso('No se pudieron cargar las interferencias.'); CH.on = false; $('pChoques').hidden = true; return; }
@@ -723,7 +726,7 @@ export function iniciar({ usuario, guardar, obs, modelos }) {
   let TA = null;
   async function abrirTaller() {
     if (!palaLista) { aviso('La pala aún se está cargando. Prueba en unos segundos.'); return; }
-    if (CH.on) await modoChoques(false); if (REV?.R.on) await modoRevision(false); if (destino) salirDestino(true); if (rayosX) ponerRayos(false);
+    if (CH.on) await modoChoques(false); if (REV?.R.on) await modoRevision(false); if (ACT?.A.on) await modoActivos(false); if (destino) salirDestino(true); if (rayosX) ponerRayos(false);
     if (corte.on) $('bCorte').onclick();
     marcar([]); $('info').hidden = true; teclas.clear(); viaje = null;
     TA ||= crearDespiece({ renderer, box, wrap: palaWrap, piezas: piezas.filter(m => m.userData.grupo === 'pala'), alSalir: () => { $('bTaller').setAttribute('aria-pressed', false); reloj.getDelta(); } });
@@ -748,15 +751,30 @@ export function iniciar({ usuario, guardar, obs, modelos }) {
   }
   async function modoRevision(on) {
     if (!REV) return;
-    if (on) { if (CH.on) await modoChoques(false); if (rayosX) ponerRayos(false); if (destino) salirDestino(true); $('info').hidden = true; }
+    if (on) { if (CH.on) await modoChoques(false); if (ACT?.A.on) await ACT.poner(false); if (rayosX) ponerRayos(false); if (destino) salirDestino(true); $('info').hidden = true; }
     marcar([]); await REV.poner(on);
   }
   $('bRev').onclick = () => modoRevision(!REV?.R.on);
+  // ---------- gestión de activos: ficha, documentos, mantenciones con semáforo, QR y exportar (activos.js) ----------
+  const actLocal = (() => { const l = []; return { async listar() { return l; }, async guardar(a) { a = { ...a, id: a.id || 'a' + Date.now() }; const i = l.findIndex(x => x.clave === a.clave); if (i < 0) l.push(a); else l[i] = a; return a; }, async borrar(k) { const i = l.findIndex(x => x.clave === k); if (i >= 0) l.splice(i, 1); }, async subirDoc(f) { const r = 'm/' + f.name; docsLocal.set(r, URL.createObjectURL(f)); return r; }, async urlDoc(r) { return docsLocal.get(r); }, async borrarDoc(r) { docsLocal.delete(r); } }; })(), docsLocal = new Map();
+  let ACT = null;
+  try {
+    ACT = crearActivos({ piezas, conjuntoDe, proyectar, camera, usuario, aviso, irVista, $, esc, fmt, api: activos || actLocal,
+      ubicacionDe: (m, p) => REV?.zonaDe ? REV.zonaDe(p, m) : (zona(p.x, p.z) === 'meseta' ? 'Explanada' : 'Rajo') });
+    if (location.search.includes('depurar')) { window.tnAct = ACT; window.tnPiezas = piezas; }
+  } catch (e) { console.error(e); $('bAct').hidden = true; }
+  async function modoActivos(on) {
+    if (!ACT) return;
+    if (on) { if (CH.on) await modoChoques(false); if (REV?.R.on) await REV.poner(false); if (rayosX) ponerRayos(false); if (destino) salirDestino(true); $('info').hidden = true; }
+    marcar([]); await ACT.poner(on);
+  }
+  $('bAct').onclick = () => modoActivos(!ACT?.A.on);
+  { const ma = location.hash.match(/activo=([^&]+)/); if (ma && ACT) setTimeout(() => ACT.abrirEnlace(decodeURIComponent(ma[1])), 1500); }
   // ---------- modelo propio: el usuario sube su IFC / FBX / GLB y lo recorre con todas las herramientas (propio.js) ----------
   const SITIO = V(330, MESETA, -380); // meseta libre al oriente de la explanada
   let PROPIO = null;
   function quitarPropio() {
-    if (!PROPIO) return; if (REV?.R.on) modoRevision(false);
+    if (!PROPIO) return; if (REV?.R.on) modoRevision(false); if (ACT?.A.on) modoActivos(false);
     scene.remove(PROPIO.grupo);
     for (const m of PROPIO.piezas) { const i = piezas.indexOf(m); if (i >= 0) piezas.splice(i, 1); m.geometry.dispose(); m.material.dispose(); }
     delete conjuntos.propio; PROPIO = null; rehacerSolidos(); armarEtiquetas(); $('ppQuitar').hidden = true;
@@ -1180,7 +1198,7 @@ export function iniciar({ usuario, guardar, obs, modelos }) {
       if (d > (e.c.lejos || 600) || (e.c.lejos === 2000 && d < 220)) { e.el.style.display = 'none'; continue; } proyectar(e.p, e.el, `${esc(e.c.nombre)}<small>${fmt(d, 0)} m</small>`); }
     { const lejos = !!destino; if (scene.fog.far !== (lejos ? 9000 : 900)) { scene.fog.near = lejos ? 3000 : 180; scene.fog.far = lejos ? 9000 : 900; } }
     for (const m of medidas) proyectar(m.mid, m.el);
-    etiquetasChoques(reloj0); REV?.etiquetas();
+    etiquetasChoques(reloj0); REV?.etiquetas(); ACT?.etiquetas();
     chipT += dt; if (chipT > .15) { chipT = 0; $('velM').textContent = destino ? 'Vista general' : NOMBRE_MODO[P.modo] + (P.modo === 'auto' ? ' 4×4' : ''); $('velV').textContent = destino ? 'Toca un punto' : P.modo === 'dron' ? `Alt. ${fmt(P.pos.y, 1)} m` : `${fmt(Math.abs(P.vel) * 3.6, 0)} km/h`; }
     calidad(dt);
     mapaT += dt; if (mapaT > .1) { mapaT = 0; if (destino) dibujarPlano(); else dibujarMapa(); }
