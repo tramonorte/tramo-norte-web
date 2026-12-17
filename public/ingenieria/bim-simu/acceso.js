@@ -39,6 +39,16 @@ const api = (() => {
       async perfil(p) { const { data, error } = await sb.auth.updateUser({ data: p }); if (error) throw error; return yo(data.user); },
       async salir() { await sb.auth.signOut(); },
       alRecuperar(fn) { sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') fn(); }); },
+      // observaciones de la revisión (tabla bimsimu_observaciones, cada usuario ve solo las suyas)
+      obs: {
+        async listar() { const { data, error } = await sb.from('bimsimu_observaciones').select('id,datos,foto,creado').order('creado'); if (error) throw error; return data.map(r => ({ ...r.datos, id: r.id, foto: r.foto, creado: r.creado })); },
+        async guardar(o) {
+          const { id, foto, creado, ...datos } = o;
+          if (id) { const { error } = await sb.from('bimsimu_observaciones').update({ datos, foto, editado: new Date().toISOString() }).eq('id', id); if (error) throw error; return o; }
+          const { data, error } = await sb.from('bimsimu_observaciones').insert({ datos, foto }).select('id,creado').single(); if (error) throw error; return { ...o, id: data.id, creado: data.creado };
+        },
+        async borrar(id) { const { error } = await sb.from('bimsimu_observaciones').delete().eq('id', id); if (error) throw error; },
+      },
     };
   }
   const K = 'bimsimu-demo', leer = () => { try { return JSON.parse(localStorage.getItem(K)) || { cuentas: {}, sesion: null }; } catch (e) { return { cuentas: {}, sesion: null }; } };
@@ -57,6 +67,15 @@ const api = (() => {
     async perfil(p) { Object.assign(mem.cuentas[mem.sesion], p); escribir(mem); return yo(mem, mem.sesion); },
     async salir() { mem.sesion = null; escribir(mem); },
     alRecuperar() { },
+    obs: (() => { // en la vista previa, solo en este navegador
+      const k = () => 'bimsimu-obs-' + mem.sesion, todo = () => { try { return JSON.parse(localStorage.getItem(k())) || []; } catch (e) { return []; } };
+      const fijar = l => { try { localStorage.setItem(k(), JSON.stringify(l)); } catch (e) { throw new Error('Sin espacio en este navegador'); } };
+      return {
+        async listar() { return todo(); },
+        async guardar(o) { const l = todo(); if (!o.id) o = { ...o, id: 'o' + Date.now().toString(36), creado: new Date().toISOString() }; const i = l.findIndex(x => x.id === o.id); if (i < 0) l.push(o); else l[i] = o; fijar(l); return o; },
+        async borrar(id) { fijar(todo().filter(x => x.id !== id)); },
+      };
+    })(),
   };
 })();
 
@@ -145,6 +164,6 @@ async function entrar(u) {
   document.body.classList.add('en-simu'); $('simu').hidden = false; $('usr').textContent = u.nombre;
   $('bSalir').onclick = async () => { await api.salir(); location.href = location.pathname; };
   const m = await import('./simu.js');
-  m.iniciar({ usuario: u, guardar: d => api.guardar(d) });
+  m.iniciar({ usuario: u, guardar: d => api.guardar(d), obs: api.obs });
 }
 api.usuario().then(u => { if (u && !RECUPERANDO) entrar(u); }).catch(() => { });
