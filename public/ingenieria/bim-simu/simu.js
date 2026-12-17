@@ -817,6 +817,16 @@ export function iniciar({ usuario, guardar, obs, modelos, activos }) {
     const c = usuario?.email || '';
     $('ppMail').href = 'mailto:tramonorte.contacto@gmail.com?subject=' + encodeURIComponent('BIM-SIMU: quiero subir mi propio modelo') + '&body=' + encodeURIComponent(`Hola Tramo Norte:\n\nMe interesa cargar mi propio modelo en BIM-SIMU.\n\nCuenta BIM-SIMU: ${c}\nEmpresa: ${usuario?.meta?.empresa || ''}\nFormato (IFC / FBX / GLB) y tamaño aproximado: \nProyecto: \n\nGracias.`);
   }
+  $('ppCod').onsubmit = async e => {
+    e.preventDefault(); const c = $('ppCodigo').value.trim(), m = $('ppCodMsg'); if (!c || !modelos?.canjear) return;
+    m.className = ''; m.textContent = 'Verificando…';
+    try {
+      const r = await modelos.canjear(c);
+      if (!r?.ok) { m.className = 'mal'; m.textContent = r?.msg || 'Código no válido.'; return; }
+      m.className = 'ok'; m.textContent = r.hasta ? `Listo. Acceso activo hasta el ${new Date(r.hasta + 'T12:00').toLocaleDateString('es-CL')}.` : 'Listo. Acceso activado.';
+      window.tnVisita?.('codigo-acceso'); setTimeout(verHabilitado, 1200);
+    } catch (er) { console.error(er); m.className = 'mal'; m.textContent = 'No se pudo verificar. Revisa tu conexión.'; }
+  };
   $('bPropio').onclick = () => { $('dPropio').hidden = false; $('ppEstado').textContent = ''; verHabilitado(); listarModelos(); };
   $('ppCerrar').onclick = () => $('dPropio').hidden = true;
   $('ppQuitar').onclick = () => { quitarPropio(); aviso('Quitaste tu modelo de la escena. Sigue guardado en tu cuenta.', 2200); };
