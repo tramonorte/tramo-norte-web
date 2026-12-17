@@ -11,14 +11,15 @@ export function crearPaisaje({ scene, renderer, sueloEn, MESETA, RT, PISO, libre
   // ---------- fondo 360°: dos fotos HDRI (día y atardecer) recortadas al cielo y el horizonte ----------
   // se dibujan en una esfera que sigue a la cámara y gira para que el sol de la foto quede donde está el sol de la escena
   let pend = 2, aviso = null, ultimo = -1; function listo() { if (--pend === 0) { ultimo = -1; aviso?.(); } }
-  const PARTE = .56, U_SOL = .6; // la textura llega hasta un 6 % bajo el horizonte; el sol de ambas fotos está en u≈0,6
+  const PARTE = .515, U_SOL = .6; // cielo puro (sin paisaje de la foto): llega apenas bajo el horizonte; el sol de ambas fotos está en u≈0,6
   const carga = new THREE.TextureLoader(), tx = u => { const t = carga.load(u, () => listo()); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
-  const uni = { tDia: { value: tx('../env/cielo-dia.webp') }, tOca: { value: tx('../env/cielo-ocaso.webp') }, mezcla: { value: 0 }, luz: { value: 1 }, noche: { value: new THREE.Color(0x0b1220) } };
+  const uni = { tDia: { value: tx('../env/cielo-dia.webp') }, tOca: { value: tx('../env/cielo-ocaso.webp') }, mezcla: { value: 0 }, luz: { value: 1 }, bruma: { value: new THREE.Color() }, noche: { value: new THREE.Color(0x0b1220) } };
   const matCielo = new THREE.ShaderMaterial({
     uniforms: uni, side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position = p.xyww; }',
-    fragmentShader: `uniform sampler2D tDia, tOca; uniform float mezcla, luz; uniform vec3 noche; varying vec2 vUv;
-      void main(){ vec3 c = mix(texture2D(tDia, vUv).rgb, texture2D(tOca, vUv).rgb, mezcla); c = mix(noche, c * luz, clamp(luz * 1.4, 0., 1.)); gl_FragColor = vec4(c, 1.);
+    fragmentShader: `uniform sampler2D tDia, tOca; uniform float mezcla, luz; uniform vec3 noche, bruma; varying vec2 vUv;
+      void main(){ vec3 c = mix(texture2D(tDia, vUv).rgb, texture2D(tOca, vUv).rgb, mezcla); c = mix(noche, c * luz, clamp(luz * 1.4, 0., 1.));
+      c = mix(bruma, c, smoothstep(.02, .1, vUv.y)); gl_FragColor = vec4(c, 1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       }`,
@@ -62,12 +63,13 @@ export function crearPaisaje({ scene, renderer, sueloEn, MESETA, RT, PISO, libre
   }
   const enMeseta = () => { const a = r() * 6.283, R = RT + 14 + Math.sqrt(r()) * (860 - RT - 14), x = Math.cos(a) * R, z = Math.sin(a) * R; return libre(x, z) ? { x, z } : null; };
   const alPie = () => { const a = r() * 6.283, R = PISO - 2 - r() ** 2 * 24, x = Math.cos(a) * R, z = Math.sin(a) * R; return libre(x, z) ? { x, z } : null; };
-  for (let i = 0; i < 3; i++) sembrar(piedraGeo(11 + i * 7), matPiedra, 700, enMeseta, () => .25 + r() ** 3 * 1.6, true);
-  sembrar(piedraGeo(91), matPiedra, 260, alPie, () => .4 + r() ** 2 * 1.8, true); // bolones caídos al pie de los bancos
-  for (let i = 0; i < 2; i++) { const im = sembrar(matorralGeo(51 + i * 13), matMata, 900, enMeseta, () => .6 + r() * .9, false); for (let k = 0; k < im.count; k++) { const c = new THREE.Color(); im.getColorAt(k, c); c.setHSL(.13 + r() * .04, .25 + r() * .15, .32 + r() * .12); im.setColorAt(k, c); } im.instanceColor.needsUpdate = true; }
+  // piedras del tamaño real del desierto (gravilla gruesa y algunas de 30–50 cm); sin matorrales
+  for (let i = 0; i < 3; i++) sembrar(piedraGeo(11 + i * 7), matPiedra, 900, enMeseta, () => .08 + r() ** 3 * .32, false);
+  sembrar(piedraGeo(91), matPiedra, 260, alPie, () => .2 + r() ** 2 * .7, true); // bolones caídos al pie de los bancos
+  void matorralGeo; void matMata;
 
   // ---------- hora del día ----------
-  const DIA = new THREE.Color(0xc9b99c), OCASO = new THREE.Color(0xb08a68), NOCHE = new THREE.Color(0x1a2230), sunV = V();
+  const DIA = new THREE.Color(0xcfc6b4), OCASO = new THREE.Color(0xc79a78), NOCHE = new THREE.Color(0x1a2230), sunV = V();
   const uHaze = { value: new THREE.Color() };
   const angTex = Math.atan2(Math.sin(U_SOL * Math.PI * 2), -Math.cos(U_SOL * Math.PI * 2));
   function actualizar(solDir, k) {
@@ -76,11 +78,20 @@ export function crearPaisaje({ scene, renderer, sueloEn, MESETA, RT, PISO, libre
     uni.mezcla.value = ocaso; uni.luz.value = Math.max(.04, Math.min(1, k * 1.05 + ocaso * .15));
     sky.rotation.y = skyEnv.rotation.y = angTex - Math.atan2(sunV.z, sunV.x);
     uHaze.value.copy(NOCHE).lerp(DIA.clone().lerp(OCASO, ocaso), Math.min(1, k + ocaso * .3)).convertSRGBToLinear();
+    uni.bruma.value.copy(uHaze.value);
     const clave = Math.round(ocaso * 10) * 1000 + Math.round(uni.luz.value * 20) * 10 + Math.round(sky.rotation.y * 4);
     if (clave !== ultimo) { ultimo = clave; envRT?.dispose(); envRT = pm.fromScene(envEsc, 0, .1, 3000); }
     return envRT.texture;
   }
+  // la bruma del terreno pasa por el tonemapping ACES y el cielo no: se le aplica la misma curva para que el horizonte calce
+  function ponerBruma(col, exp) { // exp nulo: la imagen pasa después por el tonemapping de los efectos
+    if (exp == null) return uni.bruma.value.copy(col);
+    const f = v => (v * (v + .0245786) - .000090537) / (v * (.983729 * v + .432951) + .238081), k = exp / .6, r = col.r * k, g = col.g * k, b = col.b * k;
+    const x = f(.59719 * r + .35458 * g + .04823 * b), y = f(.076 * r + .90834 * g + .01566 * b), z = f(.0284 * r + .13383 * g + .83777 * b);
+    const cl = v => Math.max(0, Math.min(1, v));
+    return uni.bruma.value.setRGB(cl(1.60475 * x - .53108 * y - .07367 * z), cl(-.10208 * x + 1.10813 * y - .00605 * z), cl(-.00327 * x - .07276 * y + 1.07602 * z));
+  }
   // al terminar de cargar las fotos se rehace el mapa de reflejos
   function seguir(cam) { sky.position.copy(cam.position); }
-  return { sky, montes, actualizar, seguir, sembrados, uHaze, alCargar: f => aviso = f };
+  return { sky, montes, actualizar, seguir, sembrados, uHaze, ponerBruma, alCargar: f => aviso = f };
 }

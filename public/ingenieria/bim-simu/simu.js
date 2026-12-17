@@ -73,14 +73,48 @@ export function iniciar({ usuario, guardar, obs }) {
     const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; return t; })();
   const matTierra = (rx, ry, col = 0xe2d6c0) => {
     const m = new THREE.MeshStandardMaterial({ color: col, roughness: 1, metalness: 0, envMapIntensity: .25 });
-    tex.load('../env/tierra.jpg', t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; m.map = t; m.needsUpdate = true; });
+    tex.load('../env/tierra-desierto.jpg', t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; m.map = t; m.needsUpdate = true; });
+    m.onBeforeCompile = sueloProcedural; m.customProgramCacheKey = () => 'suelo-proc';
     return m;
   };
+  // suelo procedural: el grano se calcula según la posición en el mundo (sin cuadros que se repiten), mezclando dos escalas
+  // del grano con ruido, manchas grandes de color y, a lo lejos, una versión suavizada para que desde el dron no se note la trama
+  function sueloProcedural(sh) {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vWp;
+      float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vn(vec2 p) { vec2 i = floor(p), f = fract(p), u = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), u.x), mix(h2(i + vec2(0., 1.)), h2(i + vec2(1., 1.)), u.x), u.y); }
+      float fbm(vec2 p) { float s = 0., a = .5; for (int i = 0; i < 4; i++) { s += a * vn(p); p = p * 2.03 + vec2(17.3, 9.1); a *= .5; } return s; }`)
+      .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
+      #ifdef USE_MAP
+      // grano sin repetición: cada zona usa otro desfase de la imagen y se funden con suavidad; se le quita la sombra grande de la foto
+      vec3 grano(vec2 uv, vec2 w) {
+        float l = vn(w * .045) * 8., f = fract(l), ia = floor(l), ib = ia + 1.;
+        vec2 oa = sin(vec2(3., 7.) * ia), ob = sin(vec2(3., 7.) * ib), dx = dFdx(uv), dy = dFdy(uv);
+        vec3 a = textureGrad(map, uv + oa, dx, dy).rgb / max(textureGrad(map, uv + oa, dx * 28., dy * 28.).rgb, vec3(.03));
+        vec3 b = textureGrad(map, uv + ob, dx, dy).rgb / max(textureGrad(map, uv + ob, dx * 28., dy * 28.).rgb, vec3(.03));
+        return mix(a, b, smoothstep(.2, .8, f - .1 * dot(a - b, vec3(1.))));
+      }
+      #endif`)
+      .replace('#include <map_fragment>', `#ifdef USE_MAP
+        vec2 q = vWp.xz; float d = length(vWp - cameraPosition);
+        float n1 = fbm(q * .011), n2 = fbm(q * .045 + 7.), n3 = vn(q * .0022 + 3.);
+        vec2 qr = mat2(.8, -.6, .6, .8) * q;
+        vec3 media = texture2D(map, vec2(.5), 16.).rgb * vec3(1.1, 1., .86);
+        vec3 rel = mix(grano(q / 6.7, q), grano(qr / 17.3, q + 53.), smoothstep(.3, .7, n2));
+        rel = mix(rel, vec3(1.), smoothstep(60., 380., d));
+        float k = .86 + .3 * n1;
+        vec3 tinte = mix(vec3(1.07, .99, .9), vec3(.9, .89, .9), smoothstep(.3, .7, n3));
+        diffuseColor.rgb *= media * rel * tinte * k;
+      #endif`);
+  }
   const suelos = []; // superficies que también se pueden medir
   const fondo = new THREE.Mesh(new THREE.CircleGeometry(PISO + 6, 96).rotateX(-Math.PI / 2), matTierra(46, 46));
   fondo.receiveShadow = true; fondo.userData.suelo = 'Fondo del rajo'; scene.add(fondo); suelos.push(fondo);
   // bancos del rajo: 7 bancos de 12 m de alto con bermas de 10 m
-  const perfil = [new THREE.Vector2(PISO + 6, 0)]; { let r = PISO + 6, y = 0; for (let i = 0; i < 7; i++) { r += 6; y += 12; perfil.push(new THREE.Vector2(r, y)); r += 10; perfil.push(new THREE.Vector2(r, y)); } perfil.push(new THREE.Vector2(r + 900, y)); }
+  const perfil = [new THREE.Vector2(PISO + 6, 0)]; { let r = PISO + 6, y = 0; for (let i = 0; i < 7; i++) { r += 6; y += 12; perfil.push(new THREE.Vector2(r, y)); r += 10; perfil.push(new THREE.Vector2(r, y)); } perfil.push(new THREE.Vector2(r + 2700, y)); } // la meseta llega hasta el horizonte
   const RT = perfil[perfil.length - 2].x + 2; // borde superior del rajo
   const geoBancos = new THREE.LatheGeometry(perfil, 180); { // textura proyectada en planta (sin rayas radiales en la meseta)
     const p = geoBancos.attributes.position, uv = geoBancos.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + p.getY(i) * .5) / 14, (p.getZ(i) + p.getY(i) * .5) / 14); }
@@ -1080,6 +1114,7 @@ export function iniciar({ usuario, guardar, obs }) {
     polvo.actualizar(dt, camera, box.clientHeight, Math.max(.15, scene.backgroundIntensity));
     if (!location.search.includes("sinespejo")) auto.userData.real?.userData.espejos(renderer, scene, camera, dt);
     paisaje.seguir(camera);
+    scene.background.copy(paisaje.ponerBruma(scene.fog.color, FX?.E.on ? null : renderer.toneMappingExposure)); // horizonte del cielo = bruma del terreno
     if (FX?.E.on) FX.render(); else renderer.render(scene, camera);
     for (const e of etiquetas) {
       if (CH.on) { e.el.style.display = 'none'; continue; }
