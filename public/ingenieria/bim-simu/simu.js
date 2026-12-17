@@ -468,7 +468,7 @@ export function iniciar({ usuario, guardar, obs, modelos }) {
     const rapido = teclas.has('ShiftLeft') || teclas.has('ShiftRight');
     if (P.modo === 'pie') {
       const v = adelante().multiplyScalar(f).add(derecha().multiplyScalar(s)); if (v.length() > 1) v.normalize();
-      const sp = P.agachado ? 1.2 : rapido ? 5.2 : 2.4; mover(v.x * sp * dt, v.z * sp * dt, .35); P.vel = v.length() * sp;
+      const sp = P.agachado ? 1.2 : rapido ? 5.2 : 2.4; mover(v.x * sp * dt, v.z * sp * dt, .35); P.vel = v.length() * sp; P.f = f; P.s = s;
       if (P.salto > 0 || P.vy > 0) { P.vy -= 9.8 * dt; P.salto = Math.max(0, P.salto + P.vy * dt); if (P.salto === 0) P.vy = 0; }
     } else if (P.modo === 'auto') {
       const max = rapido ? 22 : 13;
@@ -498,7 +498,7 @@ export function iniciar({ usuario, guardar, obs, modelos }) {
     reloj0 += dt;
     const enAuto = P.modo === 'auto', enDron = P.modo === 'dron', enPie = P.modo === 'pie';
     // avatares
-    yo.visible = enPie && P.tercera; yo.position.set(P.pos.x, P.pos.y + P.salto, P.pos.z); yo.rotation.y = P.yaw; yo.userData.animar(dt, Math.abs(P.vel), P.agachado);
+    yo.visible = enPie && P.tercera; yo.position.set(P.pos.x, P.pos.y + P.salto, P.pos.z); yo.rotation.y = P.yaw; yo.userData.animar(dt, Math.abs(P.vel), P.agachado, P.f ?? 1, P.s ?? 0);
     if (enAuto) { auto.position.copy(P.pos); auto.rotation.y = P.yaw; }
     else { auto.position.copy(AUTO.pos); auto.rotation.y = AUTO.yaw; }
     const cr = auto.userData.real;
