@@ -39,7 +39,15 @@ p{margin:.5em 0;text-wrap:pretty}
 
 /* ---------- acceso ---------- */
 #acceso{min-height:100vh;min-height:100svh;position:relative;display:grid;align-items:center;padding:calc(var(--u)*120) max(4vw,16px) 48px;color:#fff;isolation:isolate}
-#acceso::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(14,16,19,.78),rgba(14,16,19,.35) 55%,rgba(14,16,19,.15)),url(/img/proyectos/simulacion-minera/01.webp) center/cover}
+#acceso::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(14,16,19,.8),rgba(14,16,19,.4) 55%,rgba(14,16,19,.18))}
+.fondos{position:absolute;inset:0;z-index:-2;overflow:hidden;background:#1d1d1f}
+.fondos div{position:absolute;inset:-4%;background:center/cover no-repeat;opacity:0;animation:fondo 32s linear infinite}
+.fondos div:nth-child(1){background-image:url(/img/bim-simu/faena-a-pie.webp)}
+.fondos div:nth-child(2){background-image:url(/img/bim-simu/pipe-rack-dron.webp);animation-delay:8s}
+.fondos div:nth-child(3){background-image:url(/img/bim-simu/cabina-camioneta.webp);animation-delay:16s}
+.fondos div:nth-child(4){background-image:url(/img/bim-simu/interferencia.webp);animation-delay:24s}
+@keyframes fondo{0%{opacity:0;transform:scale(1.04) translateX(2.5%)}4%{opacity:1}25%{opacity:1}29%{opacity:0;transform:scale(1.12) translateX(-2.5%)}100%{opacity:0;transform:scale(1.12) translateX(-2.5%)}}
+@media(prefers-reduced-motion:reduce){.fondos div{animation:none}.fondos div:nth-child(1){opacity:1}}
 .acc{max-width:var(--lienzo);width:100%;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,430px);gap:clamp(28px,5vw,80px);align-items:center}
 .acc .eyebrow{font-size:14px;font-weight:600;letter-spacing:.04em;opacity:.8;margin-bottom:12px}
 .acc h1{font-size:clamp(36px,calc(var(--u)*56),66px);max-width:14ch}
@@ -65,7 +73,7 @@ p{margin:.5em 0;text-wrap:pretty}
 .franja{padding:56px max(4vw,16px) 0}
 .franja .in{max-width:var(--lienzo);margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:32px;align-items:start}
 .franja h2{font-size:clamp(26px,calc(var(--u)*36),42px)}
-.ade{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)!important;align-items:center!important}
+.ade{grid-template-columns:1fr!important;align-items:center!important;text-align:center}.ade .ade-b{justify-content:center}.ade p{margin-left:auto;margin-right:auto;max-width:60ch}
 .ade img{width:100%;height:auto;border-radius:24px;box-shadow:0 30px 70px rgba(0,0,0,.18);display:block}
 .ade-b{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 .cmp{width:100%;border-collapse:collapse;font-size:15px}
@@ -189,6 +197,7 @@ kbd{font:600 13px var(--f);padding:3px 8px;border-radius:7px;background:rgba(127
 </header>
 
 <section id="acceso">
+  <div class="fondos" aria-hidden="true"><div></div><div></div><div></div><div></div></div>
   <div class="acc">
     <div>
       <div class="eyebrow">BIM-SIMU · Simulador de faena</div>
@@ -260,10 +269,9 @@ kbd{font:600 13px var(--f);padding:3px 8px;border-radius:7px;background:rgba(127
 
 <section class="franja" id="adelanto">
   <div class="in ade">
-    <img src="/img/bim-simu/recorrido.webp" width="1600" height="900" loading="lazy" alt="Vista del simulador BIM-SIMU: recorrido a pie por el rajo con la pala, el pipe rack y una medición de 6,01 m sobre el camino">
     <div>
-      <h2>Así se ve por dentro</h2>
-      <p style="color:var(--mute)">Entra con tu cuenta y recorre la faena a tu ritmo: mide, oculta piezas y comparte la vista con tu equipo.</p>
+      <h2>Recorre la faena a tu ritmo</h2>
+      <p style="color:var(--mute)">Entra con tu cuenta, mide, oculta piezas y comparte la vista con tu equipo.</p>
       <div class="ade-b"><a class="btn primary" href="#acceso" id="bCrear">Crear cuenta gratis</a><a class="btn" href="/ingenieria#proceso">Ver la pala paso a paso en Ingeniería →</a></div>
     </div>
   </div>
