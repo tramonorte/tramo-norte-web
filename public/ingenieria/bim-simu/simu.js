@@ -16,6 +16,7 @@ import { crearPolvo } from './polvo.js';
 import { crearDespiece } from './despiece.js';
 import { crearPaisaje } from './paisaje.js';
 import { crearEfectos } from './efectos.js';
+import { crearRevision } from './revision.js';
 
 const $ = id => document.getElementById(id);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -38,7 +39,7 @@ const NOMBRE_MODO = { pie: 'A pie', auto: 'Camioneta', dron: 'Dron' };
 let toastT;
 function aviso(t, ms = 3600) { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toastT); if (ms) toastT = setTimeout(() => e.hidden = true, ms); }
 
-export function iniciar({ usuario, guardar }) {
+export function iniciar({ usuario, guardar, obs }) {
   const box = $('mundo');
   const gl = (() => { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); })();
   if (!gl) { aviso('Este navegador no tiene el 3D (WebGL) activo. Prueba con Chrome, Edge o Safari actualizados.', 0); return; }
@@ -516,7 +517,7 @@ export function iniciar({ usuario, guardar }) {
 
   // ---------- teclado, mirar y tocar ----------
   addEventListener('keydown', e => {
-    if (e.target.closest && e.target.closest('input,textarea')) return;
+    if (e.target.closest && e.target.closest('input,textarea,select')) return;
     if (!$('dAyuda').hidden || !$('dComp').hidden) { if (e.key === 'Escape') { $('dAyuda').hidden = true; $('dComp').hidden = true; } return; }
     if (TA?.T.on) { if (e.key === 'Escape' || (e.code === 'KeyP' && !e.repeat)) TA.cerrar(); return; }
     if (FX?.E.foto) { if (e.key === 'Escape') modoFoto(false); return; }
@@ -527,6 +528,7 @@ export function iniciar({ usuario, guardar }) {
       if (e.code === 'KeyT') destino ? salirDestino(true) : vistaGeneral();
       if (e.code === 'KeyI') modoChoques(!CH.on);
       if (e.code === 'KeyP') abrirTaller();
+      if (e.code === 'KeyR') modoRevision(!REV?.R.on);
       if (e.code === 'KeyF') subirBajar();
       if (e.code === 'KeyL') { if (focosAuto) { focosAuto = false; focos = !noche; } else focos = !focos; aviso('Luces de la camioneta: ' + (focos ? 'encendidas' : 'apagadas'), 1500); hud(); }
       if (e.code === 'KeyB') { baliza = !baliza; aviso('Baliza: ' + (baliza ? 'encendida' : 'apagada'), 1500); hud(); }
@@ -594,6 +596,7 @@ export function iniciar({ usuario, guardar }) {
   function accion(x, y) {
     const hit = tocar(x, y);
     if (destino) { if (hit) viajarA(hit.point); return; }
+    if (REV?.R.on) { REV.tocar(hit); return; }
     if (herr === 'medir') { if (hit) punto(hit.point.clone()); return; }
     if (!hit) { marcar([]); $('info').hidden = true; return; }
     const m = hit.object;
@@ -652,6 +655,7 @@ export function iniciar({ usuario, guardar }) {
     if (on && !modeloListo) { aviso('El modelo del pipe rack aún se está cargando.'); return; }
     if (on && rayosX) ponerRayos(false);
     if (on && destino) salirDestino(true);
+    if (on && REV?.R.on) await modoRevision(false);
     CH.on = on; $('bChoques').setAttribute('aria-pressed', on); $('pChoques').hidden = !on; $('simu').classList.toggle('en-choques', on);
     if (!on) { CH.solidas = []; fantasma(false); CH.marcas.visible = false; CH.etis.forEach(e => e.el.style.display = 'none'); aviso('Saliste del visualizador de interferencias.', 1600); return; }
     try { await cargarChoques(); } catch (e) { console.error(e); aviso('No se pudieron cargar las interferencias.'); CH.on = false; $('pChoques').hidden = true; return; }
@@ -682,7 +686,7 @@ export function iniciar({ usuario, guardar }) {
   let TA = null;
   async function abrirTaller() {
     if (!palaLista) { aviso('La pala aún se está cargando. Prueba en unos segundos.'); return; }
-    if (CH.on) await modoChoques(false); if (destino) salirDestino(true); if (rayosX) ponerRayos(false);
+    if (CH.on) await modoChoques(false); if (REV?.R.on) await modoRevision(false); if (destino) salirDestino(true); if (rayosX) ponerRayos(false);
     if (corte.on) $('bCorte').onclick();
     marcar([]); $('info').hidden = true; teclas.clear(); viaje = null;
     TA ||= crearDespiece({ renderer, box, wrap: palaWrap, piezas: piezas.filter(m => m.userData.grupo === 'pala'), alSalir: () => { $('bTaller').setAttribute('aria-pressed', false); reloj.getDelta(); } });
@@ -690,6 +694,27 @@ export function iniciar({ usuario, guardar }) {
     if (await TA.abrir()) { $('bTaller').setAttribute('aria-pressed', true); window.tnVisita?.('despiece-pala'); }
   }
   $('bTaller').onclick = () => TA?.T.on ? TA.cerrar() : abrirTaller();
+  // ---------- revisión técnica: marcar elementos con errores, alertas o notas y sacar el informe (revision.js) ----------
+  const obsLocal = (() => { const l = []; return { async listar() { return l; }, async guardar(o) { o = { ...o, id: o.id || 'o' + Date.now() }; const i = l.findIndex(x => x.id === o.id); if (i < 0) l.push(o); else l[i] = o; return o; }, async borrar(id) { const i = l.findIndex(x => x.id === id); if (i >= 0) l.splice(i, 1); } }; })();
+  let REV = null;
+  try {
+    REV = crearRevision({ piezas, conjuntoDe, proyectar, sueloEn, camera, box, usuario, aviso, $, esc, fmt, obs: obs || obsLocal, wrapModelo: () => modeloWrap,
+      zonaTerreno: p => zona(p.x, p.z) === 'rajo' ? 'Rajo · fondo' : zona(p.x, p.z) === 'meseta' ? 'Explanada' : 'Rajo · taludes',
+      dibujar: () => { if (FX?.E.on) FX.render(); else renderer.render(scene, camera); }, irVista });
+    if (location.search.includes('depurar')) window.tnRev = REV;
+  } catch (e) { console.error(e); $('bRev').hidden = true; }
+  function irVista(c) {
+    if (destino) salirDestino(); if (P.modo !== 'dron') ponerModo('dron', true);
+    P.tercera = false; $('bCam').setAttribute('aria-pressed', true);
+    const y1 = c.y; let y0 = P.yaw; while (y1 - y0 > Math.PI) y0 += Math.PI * 2; while (y0 - y1 > Math.PI) y0 -= Math.PI * 2;
+    viaje = { p0: P.pos.clone(), p1: V(...c.p), y0, y1, t0: P.pitch, t1: c.t, k: 0 };
+  }
+  async function modoRevision(on) {
+    if (!REV) return;
+    if (on) { if (CH.on) await modoChoques(false); if (rayosX) ponerRayos(false); if (destino) salirDestino(true); $('info').hidden = true; }
+    marcar([]); await REV.poner(on);
+  }
+  $('bRev').onclick = () => modoRevision(!REV?.R.on);
   $('chLista').onclick = e => { const b = e.target.closest('button'); if (b) elegirChoque(+b.dataset.i, true); };
   $('chAnt').onclick = () => elegirChoque(CH.sel - 1, true); $('chSig').onclick = () => elegirChoque(CH.sel + 1, true); $('chX').onclick = () => modoChoques(false);
   function etiquetasChoques(t) {
@@ -1064,7 +1089,7 @@ export function iniciar({ usuario, guardar }) {
       if (d > (e.c.lejos || 600) || (e.c.lejos === 2000 && d < 220)) { e.el.style.display = 'none'; continue; } proyectar(e.p, e.el, `${esc(e.c.nombre)}<small>${fmt(d, 0)} m</small>`); }
     { const lejos = !!destino; if (scene.fog.far !== (lejos ? 9000 : 900)) { scene.fog.near = lejos ? 3000 : 180; scene.fog.far = lejos ? 9000 : 900; } }
     for (const m of medidas) proyectar(m.mid, m.el);
-    etiquetasChoques(reloj0);
+    etiquetasChoques(reloj0); REV?.etiquetas();
     chipT += dt; if (chipT > .15) { chipT = 0; $('velM').textContent = destino ? 'Vista general' : NOMBRE_MODO[P.modo] + (P.modo === 'auto' ? ' 4×4' : ''); $('velV').textContent = destino ? 'Toca un punto' : P.modo === 'dron' ? `Alt. ${fmt(P.pos.y, 1)} m` : `${fmt(Math.abs(P.vel) * 3.6, 0)} km/h`; }
     calidad(dt);
     mapaT += dt; if (mapaT > .1) { mapaT = 0; if (destino) dibujarPlano(); else dibujarMapa(); }
