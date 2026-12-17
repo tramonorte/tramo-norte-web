@@ -132,12 +132,16 @@ body.en-simu .tn-cab,body.en-simu #acceso,body.en-simu .franja,body.en-simu .tn-
 .choques .chbot{display:flex;gap:6px;flex:none}.choques .chbot .btn{min-height:36px;font-size:13px;padding:0 12px;background:rgba(29,29,31,.88);color:#fff}.choques .chbot .btn.sec{background:rgba(29,29,31,.08);color:var(--ink)}
 #simu.en-taller>.ov:not(#pTaller):not(#prog):not(#toast),#simu.en-taller #etis{display:none!important}
 #taEti{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:hidden}
-.taeti{left:0;top:0;pointer-events:auto;cursor:pointer;background:rgba(255,255,255,.82);color:#1d1d1f;border:0;font:inherit;font-size:12.5px;font-weight:600;padding:4px 10px 4px 4px;box-shadow:0 4px 14px rgba(0,0,0,.12);backdrop-filter:blur(10px)}
+.taeti{left:0;top:0;pointer-events:auto;cursor:pointer;background:rgba(255,255,255,.4);-webkit-backdrop-filter:blur(12px) saturate(1.6);color:#1d1d1f;border:0;font:inherit;font-size:12.5px;font-weight:600;padding:4px 10px 4px 4px;box-shadow:0 4px 14px rgba(0,0,0,.12);backdrop-filter:blur(10px)}
 .taeti .nro{margin-right:6px}.taeti.sel{background:#1d1d1f;color:#fff}
 .tacota{left:0;top:0;background:#ff8a1a;color:#fff;font-size:12px;padding:3px 9px;font-variant-numeric:tabular-nums}
 .taller{gap:8px}.taller .chbot{display:flex;gap:6px;flex:none}.taller .chbot .btn{min-height:34px;font-size:12.5px;padding:0 11px;background:rgba(29,29,31,.88);color:#fff}.taller .chbot .btn.sec{background:rgba(29,29,31,.08);color:var(--ink)}.taller .chbot .btn.sec[aria-pressed=true]{background:#ffb020;color:#1d1d1f}
 .tasep{display:flex;align-items:center;gap:10px;flex:none;font-size:13px;font-weight:600}.tasep input{flex:1;accent-color:#ff8a1a}.tasep .btn{min-height:32px;font-size:12.5px;padding:0 12px;background:rgba(29,29,31,.88);color:#fff}
-.tainfo{max-height:46%;overflow:auto}.tadl{display:grid;grid-template-columns:1fr auto;gap:3px 10px;margin:6px 0 0;font-size:12.5px}.tadl dt{color:var(--mute)}.tadl dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:600;color:var(--ink)}
+.tainfo{max-height:46%;overflow:auto}.tadl{display:grid;grid-template-columns:minmax(52%,1fr) auto;gap:3px 10px;margin:6px 0 0;font-size:12.5px}.tadl dt{color:var(--mute)}.tadl dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:600;color:var(--ink)}
+#pTaller{background:rgba(255,255,255,.22);-webkit-backdrop-filter:blur(22px) saturate(1.7);backdrop-filter:blur(22px) saturate(1.7);box-shadow:0 18px 50px rgba(30,40,55,.16),inset 0 1px 0 rgba(255,255,255,.55),inset 0 0 22px rgba(255,255,255,.22)}
+#pTaller .pinfo{background:rgba(255,255,255,.26);box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+#pTaller .plista button:hover,#pTaller .plista button[aria-current=true]{background:rgba(255,255,255,.42)}
+.taeti.tenue{opacity:.45}.tapz{pointer-events:none;background:rgba(29,29,31,.82);color:#fff;padding:5px 12px}.tanota{font-size:12px;margin:6px 0 0!important}
 .chnota{margin:0;font-size:11.5px;color:var(--mute);flex:none}
 .eti.choque{pointer-events:auto;cursor:pointer;padding:4px}.eti.choque.sel{background:rgba(120,14,10,.88);color:#fff;padding:6px 12px}.eti.choque.sel small{color:#ffb4ae}
 #simu.en-choques .mapa{display:none}#simu.en-destino .destino{left:calc(50% - 190px)}
