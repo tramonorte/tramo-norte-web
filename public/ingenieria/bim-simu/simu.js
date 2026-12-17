@@ -174,7 +174,7 @@ export function iniciar({ usuario, guardar }) {
       }
     }
   }
-  let modeloListo = false;
+  let modeloListo = false, modeloWrap = null;
   async function cargarModelo() {
     try {
       const g = await (await fetch(MODELO.suelo)).json();
@@ -194,7 +194,7 @@ export function iniciar({ usuario, guardar }) {
       const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
       const url = await (window.TN_GLB || MODELO.url);
       const gl = await new Promise((res, rej) => loader.load(url, res, e => { if (e.total) prog.textContent = `Cargando el pipe rack ${Math.round(e.loaded / e.total * 100)} %`; }, rej));
-      const wrap = new THREE.Group(); wrap.add(gl.scene); wrap.position.set(PL.x, MESETA + (g.base || 0), PL.z); wrap.rotation.y = MODELO.rot; scene.add(wrap); wrap.updateMatrixWorld(true);
+      const wrap = modeloWrap = new THREE.Group(); wrap.add(gl.scene); wrap.position.set(PL.x, MESETA + (g.base || 0), PL.z); wrap.rotation.y = MODELO.rot; scene.add(wrap); wrap.updateMatrixWorld(true);
       const caja = new THREE.Box3(), b = new THREE.Box3();
       agregarApoyos(gl.scene, g.apoyos || []);
       gl.scene.traverse(o => {
@@ -523,6 +523,7 @@ export function iniciar({ usuario, guardar }) {
     if (!e.repeat) {
       if (e.code === 'KeyV') camaraToggle();
       if (e.code === 'KeyT') destino ? salirDestino(true) : vistaGeneral();
+      if (e.code === 'KeyI') modoChoques(!CH.on);
       if (e.code === 'KeyF') subirBajar();
       if (e.code === 'KeyL') { if (focosAuto) { focosAuto = false; focos = !noche; } else focos = !focos; aviso('Luces de la camioneta: ' + (focos ? 'encendidas' : 'apagadas'), 1500); hud(); }
       if (e.code === 'KeyB') { baliza = !baliza; aviso('Baliza: ' + (baliza ? 'encendida' : 'apagada'), 1500); hud(); }
@@ -605,7 +606,87 @@ export function iniciar({ usuario, guardar }) {
     rayosX = on; $('bRayos').setAttribute('aria-pressed', on);
     for (const m of piezas) { const mt = m.material; if (m.userData.vidrio) continue; mt.transparent = on; mt.opacity = on ? .22 : 1; mt.depthWrite = !on; mt.needsUpdate = true; }
   }
-  $('bRayos').onclick = () => ponerRayos(!rayosX);
+  $('bRayos').onclick = () => { if (CH.on) modoChoques(false); ponerRayos(!rayosX); };
+  // ---------- interferencias: choques entre piezas del modelo (calculados al convertir) ----------
+  const CH = { on: false, lista: null, sel: -1, marcas: new THREE.Group(), guardado: new Map(), etis: [] };
+  scene.add(CH.marcas);
+  const fPen = x => x >= 1 ? fmt(x, 2) + ' m' : fmt(x * 1000, 0) + ' mm';
+  const tipoPieza = n => (n || '').split(/ · |_·_/)[0].replace(/_/g, ' ');
+  async function cargarChoques() {
+    if (CH.lista) return CH.lista;
+    const datos = await (await fetch('../models/piperack02.choques.json')).json();
+    // ubica cada pieza por el centro de sus vértices (el mismo que usó el cálculo)
+    const centros = [], v = V();
+    for (const m of piezas) { if (m.userData.grupo !== 'modelo') continue; const p = m.geometry.attributes.position; if (!p) continue; const c = V(); const n = p.count, paso = Math.max(1, n / 4000 | 0); let k = 0;
+      for (let i = 0; i < n; i += paso) { c.add(v.fromBufferAttribute(p, i)); k++; } c.multiplyScalar(1 / k).applyMatrix4(m.matrixWorld); centros.push([m, c]); }
+    const buscar = (q) => { const w = V(...q).applyMatrix4(modeloWrap.matrixWorld); let mejor = null, md = .6; for (const [m, c] of centros) { const d = c.distanceTo(w); if (d < md) { md = d; mejor = m; } } return mejor; };
+    CH.lista = datos.map((d, i) => ({ ...d, n: i + 1, ma: buscar(d.ca), mb: buscar(d.cb), punto: V(...d.p).applyMatrix4(modeloWrap.matrixWorld) })).filter(c => c.ma && c.mb);
+    const esf = new THREE.SphereGeometry(1, 20, 14);
+    for (const c of CH.lista) {
+      const m = new THREE.Mesh(esf, new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: .35, depthWrite: false })); m.position.copy(c.punto); m.scale.setScalar(Math.max(.22, Math.min(.6, c.pen * .6 + .18))); m.renderOrder = 8; c.marca = m; CH.marcas.add(m);
+      const el = document.createElement('div'); el.className = 'eti glass choque'; el.onclick = () => elegirChoque(c.n - 1, true); $('etis').appendChild(el); CH.etis.push({ el, c });
+    }
+    return CH.lista;
+  }
+  function fantasma(on) {
+    for (const m of piezas) {
+      if (m.userData.vidrio) continue; const mt = m.material;
+      if (on) { if (!CH.guardado.has(m)) CH.guardado.set(m, { t: mt.transparent, o: mt.opacity, dw: mt.depthWrite, c: mt.color.getHex(), e: mt.emissive ? mt.emissive.getHex() : 0 }); mt.transparent = true; mt.opacity = .16; mt.depthWrite = false; mt.color.setHex(0xb8c7d6); if (mt.emissive) mt.emissive.setHex(0); }
+      else { const g = CH.guardado.get(m); if (g) { mt.transparent = g.t; mt.opacity = g.o; mt.depthWrite = g.dw; mt.color.setHex(g.c); if (mt.emissive) mt.emissive.setHex(g.e); } }
+      mt.needsUpdate = true;
+    }
+    if (!on) CH.guardado.clear();
+  }
+  // piezas con choque en rosado translúcido; el par elegido en rojo y naranjo, opacos (solo se tocan los materiales que cambian)
+  function pintarChoques() {
+    for (const m of CH.solidas || []) { const mt = m.material; mt.transparent = true; mt.opacity = .55; mt.depthWrite = false; mt.color.setHex(0xd9a0a0); if (mt.emissive) mt.emissive.setHex(0); }
+    const c = CH.lista[CH.sel]; CH.solidas = c ? [c.ma, c.mb] : [];
+    if (c) for (const [m, col] of [[c.ma, 0xff2020], [c.mb, 0xff8a1a]]) { const mt = m.material; mt.transparent = false; mt.opacity = 1; mt.depthWrite = true; mt.color.setHex(col); if (mt.emissive) mt.emissive.setHex(col === 0xff2020 ? 0x550000 : 0x402000); }
+  }
+  function rosadas() { for (const c of CH.lista) for (const m of [c.ma, c.mb]) { const mt = m.material; mt.opacity = .55; mt.color.setHex(0xd9a0a0); } }
+  async function modoChoques(on) {
+    if (on === CH.on) return;
+    if (on && !modeloListo) { aviso('El modelo del pipe rack aún se está cargando.'); return; }
+    if (on && rayosX) ponerRayos(false);
+    if (on && destino) salirDestino(true);
+    CH.on = on; $('bChoques').setAttribute('aria-pressed', on); $('pChoques').hidden = !on; $('simu').classList.toggle('en-choques', on);
+    if (!on) { CH.solidas = []; fantasma(false); CH.marcas.visible = false; CH.etis.forEach(e => e.el.style.display = 'none'); aviso('Saliste del visualizador de interferencias.', 1600); return; }
+    try { await cargarChoques(); } catch (e) { console.error(e); aviso('No se pudieron cargar las interferencias.'); CH.on = false; $('pChoques').hidden = true; return; }
+    CH.marcas.visible = true; fantasma(true); rosadas(); CH.solidas = [];
+    $('chN').textContent = CH.lista.length;
+    $('chLista').innerHTML = CH.lista.map((c, i) => `<li><button data-i="${i}"><span class="nro rojo">${c.n}</span>${esc(tipoPieza(c.a))} / ${esc(tipoPieza(c.b))}<small>${fPen(c.pen)}</small></button></li>`).join('');
+    elegirChoque(CH.sel >= 0 ? CH.sel : 0, true);
+    window.tnVisita?.('interferencias');
+  }
+  function elegirChoque(i, volar) {
+    if (!CH.lista?.length) return; CH.sel = (i + CH.lista.length) % CH.lista.length; const c = CH.lista[CH.sel];
+    pintarChoques();
+    $('chInfo').innerHTML = `<div class="k">Interferencia ${c.n} de ${CH.lista.length}</div><b>${esc(tipoPieza(c.a))} vs ${esc(tipoPieza(c.b))}</b>
+      <div class="num">Penetración ≈ <span class="rojo-t">${fPen(c.pen)}</span></div><div class="num">Secciones aprox. ${fmt(c.ra * 2000, 0)} / ${fmt(c.rb * 2000, 0)} mm · cota ${fmt(c.punto.y, 2)} m</div>
+      <p>${c.pen > .1 ? 'Choque duro: las piezas se atraviesan. Hay que mover el trazado o el apoyo.' : 'Choque leve: revisar holguras y aislación.'}</p>`;
+    [...$('chLista').querySelectorAll('button')].forEach(b => b.setAttribute('aria-current', +b.dataset.i === CH.sel));
+    $('chLista').querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest' });
+    if (volar) { // el dron se acerca al choque, mirándolo desde un costado y un poco arriba
+      if (P.modo !== 'dron') ponerModo('dron', true); P.tercera = false;
+      const dir = V(Math.sin(.7), 0, Math.cos(.7)), dist = Math.max(7, c.pen * 6 + 6), p1 = c.punto.clone().addScaledVector(dir, dist); p1.y += dist * .45;
+      const to = c.punto.clone().sub(p1); const y1 = Math.atan2(-to.x, -to.z), t1 = Math.atan2(to.y, Math.hypot(to.x, to.z));
+      let y0 = P.yaw; while (y1 - y0 > Math.PI) y0 += Math.PI * 2; while (y0 - y1 > Math.PI) y0 -= Math.PI * 2;
+      viaje = { p0: P.pos.clone(), p1, y0, y1, t0: P.pitch, t1, k: 0 };
+    }
+  }
+  $('bChoques').onclick = () => modoChoques(!CH.on);
+  $('chLista').onclick = e => { const b = e.target.closest('button'); if (b) elegirChoque(+b.dataset.i, true); };
+  $('chAnt').onclick = () => elegirChoque(CH.sel - 1, true); $('chSig').onclick = () => elegirChoque(CH.sel + 1, true); $('chX').onclick = () => modoChoques(false);
+  function etiquetasChoques(t) {
+    if (!CH.on || !CH.lista) return;
+    for (const { el, c } of CH.etis) {
+      const sel = c.n - 1 === CH.sel, d = camera.position.distanceTo(c.punto);
+      if (!sel && d > 160) { el.style.display = 'none'; continue; }
+      el.classList.toggle('sel', sel);
+      proyectar(c.punto, el, sel ? `<span class="nro rojo">!</span>Interferencia ${c.n}<small>−${fPen(c.pen)}</small>` : `<span class="nro rojo">${c.n}</span>`);
+      c.marca.material.opacity = sel ? .3 + .2 * Math.sin(t * 6) : .25;
+    }
+  }
   // medición
   let marcaA = null;
   function limpiarPuntoA() { if (marcaA) { grupoMed.remove(marcaA); marcaA = null; } }
@@ -933,12 +1014,14 @@ export function iniciar({ usuario, guardar }) {
     if (!location.search.includes("sinespejo")) auto.userData.real?.userData.espejos(renderer, scene, camera, dt);
     renderer.render(scene, camera);
     for (const e of etiquetas) {
+      if (CH.on) { e.el.style.display = 'none'; continue; }
       const d = camera.position.distanceTo(e.p);
       if (destino) { const n = planoItems.findIndex(i => i.k === e.k) + 1; e.el.classList.toggle('sel', planoSel === e.k); proyectar(e.p, e.el, `<span class="nro">${n}</span>${planoSel === e.k ? esc(INFO[e.k]?.t || e.c.nombre) : ''}`); continue; }
       e.el.classList.remove('sel');
       if (d > (e.c.lejos || 600) || (e.c.lejos === 2000 && d < 220)) { e.el.style.display = 'none'; continue; } proyectar(e.p, e.el, `${esc(e.c.nombre)}<small>${fmt(d, 0)} m</small>`); }
     { const lejos = !!destino; if (scene.fog.far !== (lejos ? 9000 : 900)) { scene.fog.near = lejos ? 3000 : 180; scene.fog.far = lejos ? 9000 : 900; } }
     for (const m of medidas) proyectar(m.mid, m.el);
+    etiquetasChoques(reloj0);
     chipT += dt; if (chipT > .15) { chipT = 0; $('velM').textContent = destino ? 'Vista general' : NOMBRE_MODO[P.modo] + (P.modo === 'auto' ? ' 4×4' : ''); $('velV').textContent = destino ? 'Toca un punto' : P.modo === 'dron' ? `Alt. ${fmt(P.pos.y, 1)} m` : `${fmt(Math.abs(P.vel) * 3.6, 0)} km/h`; }
     calidad(dt);
       if (fondoRajo) { const arriba = camera.position.y > MESETA - 4 && Math.hypot(camera.position.x, camera.position.z) > PISO + 30; const bg = arriba ? cieloTex : fondoRajo; if (scene.background !== bg) scene.background = bg; }
