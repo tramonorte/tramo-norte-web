@@ -1,7 +1,6 @@
-// Paisaje: cielo físico (cambia con la hora), cordillera en el horizonte con bruma, y piedras y matorrales
-// del desierto repartidos por la meseta (cada forma se dibuja una vez y se repite miles de veces).
+// Paisaje: fondo 360° real del desierto (HDRI de Poly Haven, CC0) que cambia de día a atardecer con la hora,
+// y piedras y matorrales del desierto repartidos por la meseta (cada forma se dibuja una vez y se repite miles de veces).
 import * as THREE from 'three';
-import { Sky } from 'three/addons/objects/Sky.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // ruido simple y estable (valor con interpolación suave) para relieve y reparto
@@ -9,51 +8,28 @@ function azar(s) { return () => { s = (s * 16807) % 2147483647; return (s - 1) /
 function ruido1(x, sem) { const i = Math.floor(x), f = x - i, h = n => { const v = Math.sin((n + sem * 131.7) * 127.1) * 43758.5453; return v - Math.floor(v); }; const u = f * f * (3 - 2 * f); return h(i) * (1 - u) + h(i + 1) * u; }
 
 export function crearPaisaje({ scene, renderer, sueloEn, MESETA, RT, PISO, libre }) {
-  // ---------- cielo ----------
-  const sky = new Sky(); sky.scale.setScalar(1000); sky.frustumCulled = false; scene.add(sky);
-  const U = sky.material.uniforms;
-  U.turbidity.value = 4.5; U.rayleigh.value = 1.1; U.mieCoefficient.value = .004; U.mieDirectionalG.value = .82;
-  const uEsc = { value: .55 };
-  const escalar = m => { m.fog = false; m.onBeforeCompile = sh => { sh.uniforms.uEsc = uEsc; sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float uEsc;\nvoid main() {').replace('gl_FragColor = vec4( retColor, 1.0 );', 'gl_FragColor = vec4( retColor * uEsc, 1.0 );'); }; };
-  escalar(sky.material);
-  const cieloEnv = new THREE.Scene(), skyEnv = new Sky(); skyEnv.scale.setScalar(1000); cieloEnv.add(skyEnv); escalar(skyEnv.material);
-  Object.assign(skyEnv.material.uniforms, THREE.UniformsUtils.clone(sky.material.uniforms));
+  // ---------- fondo 360°: dos fotos HDRI (día y atardecer) recortadas al cielo y el horizonte ----------
+  // se dibujan en una esfera que sigue a la cámara y gira para que el sol de la foto quede donde está el sol de la escena
+  let pend = 2, aviso = null, ultimo = -1; function listo() { if (--pend === 0) { ultimo = -1; aviso?.(); } }
+  const PARTE = .56, U_SOL = .6; // la textura llega hasta un 6 % bajo el horizonte; el sol de ambas fotos está en u≈0,6
+  const carga = new THREE.TextureLoader(), tx = u => { const t = carga.load(u, () => listo()); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  const uni = { tDia: { value: tx('../env/cielo-dia.webp') }, tOca: { value: tx('../env/cielo-ocaso.webp') }, mezcla: { value: 0 }, luz: { value: 1 }, noche: { value: new THREE.Color(0x0b1220) } };
+  const matCielo = new THREE.ShaderMaterial({
+    uniforms: uni, side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position = p.xyww; }',
+    fragmentShader: `uniform sampler2D tDia, tOca; uniform float mezcla, luz; uniform vec3 noche; varying vec2 vUv;
+      void main(){ vec3 c = mix(texture2D(tDia, vUv).rgb, texture2D(tOca, vUv).rgb, mezcla); c = mix(noche, c * luz, clamp(luz * 1.4, 0., 1.)); gl_FragColor = vec4(c, 1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      }`,
+  });
+  matCielo.toneMapped = false; // la foto ya viene con su exposición
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 96, 40, 0, Math.PI * 2, 0, Math.PI * PARTE), matCielo);
+  sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
+  // reflejos: se calculan desde la misma esfera
+  const envEsc = new THREE.Scene(), skyEnv = new THREE.Mesh(sky.geometry, matCielo); envEsc.add(skyEnv);
   const pm = new THREE.PMREMGenerator(renderer); let envRT = null;
-
-  // ---------- cordillera ----------
-  const N = 540, M = 16, R0 = 1100, R1 = 2700;
-  const pos = new Float32Array(N * M * 3), col = new Float32Array(N * M * 3), hz = new Float32Array(N * M), idx = [];
-  const roca = new THREE.Color(), c1 = new THREE.Color(0xb08460), c2 = new THREE.Color(0x8c6a58), c3 = new THREE.Color(0xc9a27a), nieve = new THREE.Color(0xf2f0ea);
-  for (let i = 0; i < N; i++) {
-    const a = i / N * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
-    // al este (x+) la cordillera alta con nieve; al oeste cerros costeros bajos
-    const este = Math.max(0, ca), alto = 150 + 470 * este ** 1.5;
-    for (let j = 0; j < M; j++) {
-      const t = j / (M - 1), R = R0 + (R1 - R0) * t;
-      // formas amplias y erosionadas (cerros del desierto), con algo de detalle encima
-      let h = 0, amp = 1, fr = 1, tot = 0;
-      for (let o = 0; o < 5; o++) { const n = ruido1(a * 3.2 * fr + t * 2.2 * fr + o * 5.3, o); h += (o < 2 ? n : (1 - Math.abs(n * 2 - 1)) * .8) * amp; tot += amp; amp *= .42; fr *= 2.3; }
-      h = Math.pow(h / tot, 1.3); const perfilT = Math.sin(Math.min(1, t * 1.25) * Math.PI) ** .7; // sube y baja hacia el fondo
-      const pie = Math.min(1, Math.max(0, (t - .12) / .25)); // llano entre la meseta y el pie de los cerros
-      let y = MESETA - 1.5 + h * alto * (0.35 + 0.65 * perfilT) * pie * pie;
-      if (j === M - 1) y = MESETA - 60;
-      const k = (i * M + j) * 3; pos[k] = ca * R; pos[k + 1] = y; pos[k + 2] = sa * R;
-      roca.copy(c1).lerp(c2, ruido1(a * 40 + t * 7, 7)).lerp(c3, ruido1(a * 13 + j, 3) * .5);
-      if (y - MESETA > 230 + ruido1(a * 30, 9) * 50) roca.lerp(nieve, Math.min(1, (y - MESETA - 230) / 50));
-      col[k] = roca.r; col[k + 1] = roca.g; col[k + 2] = roca.b;
-      hz[i * M + j] = .42 + .5 * t; // más lejos, más bruma
-      if (j < M - 1) { const p = i * M + j, q = ((i + 1) % N) * M + j; idx.push(p, q, p + 1, q, q + 1, p + 1); }
-    }
-  }
-  const gm = new THREE.BufferGeometry(); gm.setAttribute('position', new THREE.BufferAttribute(pos, 3)); gm.setAttribute('color', new THREE.BufferAttribute(col, 3)); gm.setAttribute('hz', new THREE.BufferAttribute(hz, 1)); gm.setIndex(idx); gm.computeVertexNormals();
-  const uHaze = { value: new THREE.Color(0xc8d2da) }, uAmt = { value: 1 };
-  const matMontes = new THREE.MeshLambertMaterial({ vertexColors: true, fog: false });
-  matMontes.onBeforeCompile = sh => {
-    sh.uniforms.uHaze = uHaze; sh.uniforms.uAmt = uAmt;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float hz; varying float vHz;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHz = hz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uHaze; uniform float uAmt; varying float vHz;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, clamp(vHz * uAmt, 0., .96));');
-  };
-  const montes = new THREE.Mesh(gm, matMontes); montes.frustumCulled = false; montes.renderOrder = -1; scene.add(montes);
+  const montes = new THREE.Group(); // compatibilidad: ya no hay cerros dibujados, los da la foto
 
   // ---------- piedras y matorrales ----------
   const r = azar(9071);
@@ -91,19 +67,20 @@ export function crearPaisaje({ scene, renderer, sueloEn, MESETA, RT, PISO, libre
   for (let i = 0; i < 2; i++) { const im = sembrar(matorralGeo(51 + i * 13), matMata, 900, enMeseta, () => .6 + r() * .9, false); for (let k = 0; k < im.count; k++) { const c = new THREE.Color(); im.getColorAt(k, c); c.setHSL(.13 + r() * .04, .25 + r() * .15, .32 + r() * .12); im.setColorAt(k, c); } im.instanceColor.needsUpdate = true; }
 
   // ---------- hora del día ----------
-  const DIA = new THREE.Color(0xd3d6d6), OCASO = new THREE.Color(0xd9a27e), NOCHE = new THREE.Color(0x3a4256), sunV = V();
-  let ultimo = -1;
-  function actualizar(solDir, k, alto) {
-    sunV.copy(solDir).normalize(); U.sunPosition.value.copy(sunV); skyEnv.material.uniforms.sunPosition.value.copy(sunV);
-    const ocaso = Math.max(0, Math.min(1, 1 - Math.abs(sunV.y) * 3.2)); // cerca del horizonte, tonos cálidos
-    U.rayleigh.value = 1.1 + ocaso * 1.4; U.turbidity.value = 4.5 + ocaso * 4; skyEnv.material.uniforms.rayleigh.value = U.rayleigh.value; skyEnv.material.uniforms.turbidity.value = U.turbidity.value;
-    uHaze.value.copy(NOCHE).lerp(DIA.clone().lerp(OCASO, ocaso * .8), Math.max(k, ocaso * .55)).convertSRGBToLinear();
-    matMontes.color.setScalar(.5 + .5 * k); uAmt.value = 1 + (1 - k) * .25;
-    // el mapa de reflejos se rehace solo si la hora cambió bastante (es costoso)
-    const clave = Math.round(sunV.y * 40) * 1000 + Math.round(Math.atan2(sunV.z, sunV.x) * 20);
-    if (clave !== ultimo) { ultimo = clave; envRT?.dispose(); envRT = pm.fromScene(cieloEnv, 0, .1, 1000); }
+  const DIA = new THREE.Color(0xc9b99c), OCASO = new THREE.Color(0xb08a68), NOCHE = new THREE.Color(0x1a2230), sunV = V();
+  const uHaze = { value: new THREE.Color() };
+  const angTex = Math.atan2(Math.sin(U_SOL * Math.PI * 2), -Math.cos(U_SOL * Math.PI * 2));
+  function actualizar(solDir, k) {
+    sunV.copy(solDir).normalize();
+    const ocaso = Math.max(0, Math.min(1, 1 - (sunV.y - .12) * 2.6)); // sol bajo: foto del atardecer
+    uni.mezcla.value = ocaso; uni.luz.value = Math.max(.04, Math.min(1, k * 1.05 + ocaso * .15));
+    sky.rotation.y = skyEnv.rotation.y = angTex - Math.atan2(sunV.z, sunV.x);
+    uHaze.value.copy(NOCHE).lerp(DIA.clone().lerp(OCASO, ocaso), Math.min(1, k + ocaso * .3)).convertSRGBToLinear();
+    const clave = Math.round(ocaso * 10) * 1000 + Math.round(uni.luz.value * 20) * 10 + Math.round(sky.rotation.y * 4);
+    if (clave !== ultimo) { ultimo = clave; envRT?.dispose(); envRT = pm.fromScene(envEsc, 0, .1, 3000); }
     return envRT.texture;
   }
-  function seguir(cam) { sky.position.copy(cam.position); montes.position.set(cam.position.x * .02, 0, cam.position.z * .02); }
-  return { sky, montes, actualizar, seguir, sembrados, uHaze };
+  // al terminar de cargar las fotos se rehace el mapa de reflejos
+  function seguir(cam) { sky.position.copy(cam.position); }
+  return { sky, montes, actualizar, seguir, sembrados, uHaze, alCargar: f => aviso = f };
 }

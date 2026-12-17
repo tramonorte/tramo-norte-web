@@ -49,7 +49,7 @@ export function iniciar({ usuario, guardar }) {
   renderer.shadowMap.enabled = !tactil; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   box.appendChild(renderer.domElement);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xc9d6e2);
+  scene.background = new THREE.Color(0xa08868); // bajo el horizonte de la foto 360° del paisaje (paisaje.js)
   scene.fog = new THREE.Fog(0xd6ccbb, 180, 900);
   let paisaje = null; // cielo, cordillera y vegetación (paisaje.js), se arma cuando existe el terreno
   const polvo = crearPolvo(scene); if (location.search.includes("depurar")) window.tnPolvo = polvo; // tierra que levantan el trabajador, la camioneta y el dron
@@ -69,10 +69,6 @@ export function iniciar({ usuario, guardar }) {
   const cieloTex = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256);
     g.addColorStop(0, '#5f8fc4'); g.addColorStop(.42, '#a9c6e2'); g.addColorStop(.5, '#e4dccb'); g.addColorStop(1, '#c9b99c'); x.fillStyle = g; x.fillRect(0, 0, 4, 256);
     const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; return t; })();
-  let fondoRajo = null;
-  tex.load('../env/mina.jpg', t => {
-    t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; fondoRajo = t; scene.background = t;
-  });
   const matTierra = (rx, ry, col = 0xe2d6c0) => {
     const m = new THREE.MeshStandardMaterial({ color: col, roughness: 1, metalness: 0, envMapIntensity: .25 });
     tex.load('../env/tierra.jpg', t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; m.map = t; m.needsUpdate = true; });
@@ -1026,6 +1022,7 @@ export function iniciar({ usuario, guardar }) {
     if (Math.hypot(x, z) < PISO + 2 && x > -10 && x < 18) return false; // camino de acarreo
     return !acopios.some(([ax, az, ar]) => Math.hypot(x - ax, z - az) < ar + 3);
   } });
+  paisaje.alCargar(() => ponerHora(hora));
   if (location.search.includes('depurar')) window.tnPaisaje = paisaje;
   ponerHora(13); hud();
 
@@ -1051,7 +1048,6 @@ export function iniciar({ usuario, guardar }) {
     etiquetasChoques(reloj0);
     chipT += dt; if (chipT > .15) { chipT = 0; $('velM').textContent = destino ? 'Vista general' : NOMBRE_MODO[P.modo] + (P.modo === 'auto' ? ' 4×4' : ''); $('velV').textContent = destino ? 'Toca un punto' : P.modo === 'dron' ? `Alt. ${fmt(P.pos.y, 1)} m` : `${fmt(Math.abs(P.vel) * 3.6, 0)} km/h`; }
     calidad(dt);
-      if (fondoRajo) { const arriba = camera.position.y > MESETA - 4 && Math.hypot(camera.position.x, camera.position.z) > PISO + 30; const bg = arriba ? null : fondoRajo; if (scene.background !== bg) { scene.background = bg; paisaje.sky.visible = paisaje.montes.visible = arriba; } }
     mapaT += dt; if (mapaT > .1) { mapaT = 0; if (destino) dibujarPlano(); else dibujarMapa(); }
   });
   cargarModelo();
