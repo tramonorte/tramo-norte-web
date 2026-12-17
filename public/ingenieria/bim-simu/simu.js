@@ -14,6 +14,7 @@ import { cargarDron } from './dronReal.js';
 import { cargarCamioneta } from './camionetaReal.js';
 import { crearPolvo } from './polvo.js';
 import { crearDespiece } from './despiece.js';
+import { crearPaisaje } from './paisaje.js';
 
 const $ = id => document.getElementById(id);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -48,8 +49,9 @@ export function iniciar({ usuario, guardar }) {
   renderer.shadowMap.enabled = !tactil; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   box.appendChild(renderer.domElement);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xc9d6e2);
+  scene.background = new THREE.Color(0xa08868); // bajo el horizonte de la foto 360° del paisaje (paisaje.js)
   scene.fog = new THREE.Fog(0xd6ccbb, 180, 900);
+  let paisaje = null; // cielo, cordillera y vegetación (paisaje.js), se arma cuando existe el terreno
   const polvo = crearPolvo(scene); if (location.search.includes("depurar")) window.tnPolvo = polvo; // tierra que levantan el trabajador, la camioneta y el dron
   const camera = new THREE.PerspectiveCamera(chico ? 70 : 62, 1, .1, 3000);
   camera.rotation.order = 'YXZ';
@@ -67,11 +69,6 @@ export function iniciar({ usuario, guardar }) {
   const cieloTex = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256);
     g.addColorStop(0, '#5f8fc4'); g.addColorStop(.42, '#a9c6e2'); g.addColorStop(.5, '#e4dccb'); g.addColorStop(1, '#c9b99c'); x.fillStyle = g; x.fillRect(0, 0, 4, 256);
     const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; return t; })();
-  let fondoRajo = null;
-  tex.load('../env/mina.jpg', t => {
-    t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; fondoRajo = t; scene.background = t;
-    const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; scene.environmentIntensity = .7; pm.dispose();
-  });
   const matTierra = (rx, ry, col = 0xe2d6c0) => {
     const m = new THREE.MeshStandardMaterial({ color: col, roughness: 1, metalness: 0, envMapIntensity: .25 });
     tex.load('../env/tierra.jpg', t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; m.map = t; m.needsUpdate = true; });
@@ -878,7 +875,8 @@ export function iniciar({ usuario, guardar }) {
     sol.intensity = 2.6 * Math.max(0, Math.min(1, el * 2)); sol.color.setHSL(.09, .6 * (1 - k) + .25, .55 + .3 * k);
     cielo.intensity = .12 + .98 * k; scene.backgroundIntensity = .06 + .94 * k; scene.environmentIntensity = .08 + .62 * k;
     renderer.toneMappingExposure = .75 + .3 * k;
-    scene.fog.color.copy(cFog.copy(NOCHE).lerp(DIA, k));
+    if (paisaje) scene.environment = paisaje.actualizar(solDir, k);
+    scene.fog.color.copy(cFog.copy(NOCHE).lerp(DIA, k)); if (paisaje) scene.fog.color.lerp(paisaje.uHaze.value, .5);
     noche = k < .35; torres.forEach(t => t.userData.encender(noche));
     const hh = Math.floor(h), mm = Math.round((h - hh) * 60);
     $('horaT').textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; $('rHora').value = h;
@@ -1018,6 +1016,14 @@ export function iniciar({ usuario, guardar }) {
       aviso('Ajustamos la calidad a tu equipo para que el recorrido vaya fluido.', 2600);
     } else cal.listo = true;
   }
+  // cielo físico, cordillera y piedras/matorrales en la meseta (fuera de la explanada, el camino y los acopios)
+  paisaje = crearPaisaje({ scene, renderer, sueloEn, MESETA, RT, PISO, libre: (x, z) => {
+    if (x > -350 && x < 175 && z > -595 && z < -210) return false; // explanada, pipe rack y línea eléctrica
+    if (Math.hypot(x, z) < PISO + 2 && x > -10 && x < 18) return false; // camino de acarreo
+    return !acopios.some(([ax, az, ar]) => Math.hypot(x - ax, z - az) < ar + 3);
+  } });
+  paisaje.alCargar(() => ponerHora(hora));
+  if (location.search.includes('depurar')) window.tnPaisaje = paisaje;
   ponerHora(13); hud();
 
   new ResizeObserver(() => { const w = box.clientWidth, h = box.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); TA?.tam(); }).observe(box);
@@ -1029,6 +1035,7 @@ export function iniciar({ usuario, guardar }) {
     { const nr = destino || P.modo === 'dron' ? .6 : .1; if (camera.near !== nr) { camera.near = nr; camera.updateProjectionMatrix(); } } // más precisión de profundidad en vistas altas (terreno del rack sobre la meseta)
     polvo.actualizar(dt, camera, box.clientHeight, Math.max(.15, scene.backgroundIntensity));
     if (!location.search.includes("sinespejo")) auto.userData.real?.userData.espejos(renderer, scene, camera, dt);
+    paisaje.seguir(camera);
     renderer.render(scene, camera);
     for (const e of etiquetas) {
       if (CH.on) { e.el.style.display = 'none'; continue; }
@@ -1041,7 +1048,6 @@ export function iniciar({ usuario, guardar }) {
     etiquetasChoques(reloj0);
     chipT += dt; if (chipT > .15) { chipT = 0; $('velM').textContent = destino ? 'Vista general' : NOMBRE_MODO[P.modo] + (P.modo === 'auto' ? ' 4×4' : ''); $('velV').textContent = destino ? 'Toca un punto' : P.modo === 'dron' ? `Alt. ${fmt(P.pos.y, 1)} m` : `${fmt(Math.abs(P.vel) * 3.6, 0)} km/h`; }
     calidad(dt);
-      if (fondoRajo) { const arriba = camera.position.y > MESETA - 4 && Math.hypot(camera.position.x, camera.position.z) > PISO + 30; const bg = arriba ? cieloTex : fondoRajo; if (scene.background !== bg) scene.background = bg; }
     mapaT += dt; if (mapaT > .1) { mapaT = 0; if (destino) dibujarPlano(); else dibujarMapa(); }
   });
   cargarModelo();
