@@ -98,12 +98,12 @@ body.en-simu .tn-cab,body.en-simu #acceso,body.en-simu .franja,body.en-simu .tn-
 .marca svg{width:26px}
 .marca .usr{font-weight:400;font-size:13px;color:var(--mute);max-width:16ch;overflow:hidden;text-overflow:ellipsis}
 .p-sup .esp{flex:1}
-.herr{left:12px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:2px;padding:6px;border-radius:26px}
+.herr{left:12px;top:80px;display:flex;flex-direction:column;gap:1px;padding:6px;border-radius:26px}
 .herr button{position:relative}
 .herr button[aria-pressed=true]{background:#1d1d1f;color:#fff}
 [data-tema=oscuro] .herr button[aria-pressed=true]{background:#e6ebf0;color:#0e1013}
 .herr hr{width:60%;border:0;border-top:1px solid rgba(127,127,127,.3);margin:4px auto}
-.herr .btn{padding:0;width:46px}
+.herr .btn{padding:0;width:46px;min-height:0;height:clamp(24px,calc((100vh - 150px) / 21),44px)}
 .herr .btn::after{content:attr(aria-label);position:absolute;left:54px;top:50%;transform:translateY(-50%);padding:6px 12px;border-radius:10px;background:#1d1d1f;color:#fff;font-size:13px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .15s;white-space:nowrap}
 .herr .btn:hover::after,.herr .btn:focus-visible::after{opacity:1}
 .info{left:72px;bottom:16px;max-width:min(420px,calc(100% - 300px));border-radius:22px;padding:14px 18px}
@@ -182,7 +182,7 @@ body.en-simu .tn-cab,body.en-simu #acceso,body.en-simu .franja,body.en-simu .tn-
 .pmarcas{display:flex;justify-content:space-between;font-size:11px;color:var(--mute)}
 .destino{left:50%;top:76px;transform:translateX(-50%);border-radius:20px;padding:10px 10px 10px 18px;display:flex;align-items:center;gap:14px;font-size:14px}
 .destino span{color:var(--mute)}
-@media(max-height:800px) and (min-width:761px){.herr .btn{min-height:36px;height:36px}.herr hr{margin:2px auto}}
+@media(max-height:800px) and (min-width:761px){.herr hr{margin:2px auto}}
 #simu.en-destino #mundo{cursor:crosshair}#simu.en-destino .chip-v .hud-k{visibility:hidden}
 #prog{left:50%;top:50%;transform:translate(-50%,-50%);border-radius:999px;padding:12px 20px;font-weight:600}
 #toast{left:50%;top:76px;transform:translateX(-50%);border-radius:18px;padding:10px 16px;max-width:min(92%,520px);font-size:15px;text-align:center}
@@ -209,7 +209,7 @@ kbd{font:600 13px var(--f);padding:3px 8px;border-radius:7px;background:rgba(127
  .p-sup{flex-wrap:wrap;gap:8px;left:8px;right:8px}.p-sup .esp{display:none}
  .p-sup .seg{order:3;width:100%}.p-sup .seg button{flex:1;padding:0 6px;min-height:36px;font-size:13px}
  #bAyuda{background:rgba(255,255,255,.75)}
- .herr{top:auto;bottom:max(8px,env(safe-area-inset-bottom));left:8px;right:8px;transform:none;flex-direction:row;justify-content:space-between;overflow-x:auto;border-radius:26px;padding:4px}
+ .herr{top:auto;bottom:max(8px,env(safe-area-inset-bottom));left:8px;right:8px;transform:none;max-height:none;flex-direction:row;justify-content:space-between;overflow-x:auto;border-radius:26px;padding:4px}
  .herr hr{display:none}.herr .btn{width:38px;min-width:38px;flex:none}.herr .btn::after{display:none}
  .joy{width:116px;height:116px;left:16px;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 70px)}
  .alt{right:16px;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 76px)}
