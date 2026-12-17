@@ -130,6 +130,14 @@ body.en-simu .tn-cab,body.en-simu #acceso,body.en-simu .franja,body.en-simu .tn-
 #simu.en-destino .mapa{display:none}
 .nro.rojo{background:#e0261b}.rojo-t{color:#e0261b;font-weight:700}
 .choques .chbot{display:flex;gap:6px;flex:none}.choques .chbot .btn{min-height:36px;font-size:13px;padding:0 12px;background:rgba(29,29,31,.88);color:#fff}.choques .chbot .btn.sec{background:rgba(29,29,31,.08);color:var(--ink)}
+#simu.en-taller>.ov:not(#pTaller):not(#prog):not(#toast),#simu.en-taller #etis{display:none!important}
+#taEti{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+.taeti{left:0;top:0;pointer-events:auto;cursor:pointer;background:rgba(255,255,255,.82);color:#1d1d1f;border:0;font:inherit;font-size:12.5px;font-weight:600;padding:4px 10px 4px 4px;box-shadow:0 4px 14px rgba(0,0,0,.12);backdrop-filter:blur(10px)}
+.taeti .nro{margin-right:6px}.taeti.sel{background:#1d1d1f;color:#fff}
+.tacota{left:0;top:0;background:#ff8a1a;color:#fff;font-size:12px;padding:3px 9px;font-variant-numeric:tabular-nums}
+.taller{gap:8px}.taller .chbot{display:flex;gap:6px;flex:none}.taller .chbot .btn{min-height:34px;font-size:12.5px;padding:0 11px;background:rgba(29,29,31,.88);color:#fff}.taller .chbot .btn.sec{background:rgba(29,29,31,.08);color:var(--ink)}.taller .chbot .btn.sec[aria-pressed=true]{background:#ffb020;color:#1d1d1f}
+.tasep{display:flex;align-items:center;gap:10px;flex:none;font-size:13px;font-weight:600}.tasep input{flex:1;accent-color:#ff8a1a}.tasep .btn{min-height:32px;font-size:12.5px;padding:0 12px;background:rgba(29,29,31,.88);color:#fff}
+.tainfo{max-height:46%;overflow:auto}.tadl{display:grid;grid-template-columns:1fr auto;gap:3px 10px;margin:6px 0 0;font-size:12.5px}.tadl dt{color:var(--mute)}.tadl dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:600;color:var(--ink)}
 .chnota{margin:0;font-size:11.5px;color:var(--mute);flex:none}
 .eti.choque{pointer-events:auto;cursor:pointer;padding:4px}.eti.choque.sel{background:rgba(120,14,10,.88);color:#fff;padding:6px 12px}.eti.choque.sel small{color:#ffb4ae}
 #simu.en-choques .mapa{display:none}#simu.en-destino .destino{left:calc(50% - 190px)}
@@ -314,6 +322,7 @@ kbd{font:600 13px var(--f);padding:3px 8px;border-radius:7px;background:rgba(127
     <hr>
     <button class="btn" id="bRayos" aria-pressed="false" aria-label="Rayos X"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 15l5-5 4 4 3-3 4 4"/></svg></button>
     <button class="btn" id="bChoques" aria-pressed="false" aria-label="Interferencias del modelo (I)" title="Interferencias (I)"><svg viewBox="0 0 24 24"><path d="M12 3 2.5 20h19z"/><path d="M12 9.5v5M12 17.3v.2"/></svg></button>
+    <button class="btn" id="bTaller" aria-pressed="false" aria-label="Despiece de la pala (P)" title="Despiece de la pala (P)"><svg viewBox="0 0 24 24"><path d="M8 3.5 12 5.6v4.3L8 12 4 9.9V5.6zM16 12l4 2.1v4.3L16 20.5l-4-2.1v-4.3z"/><path d="M4 5.6 8 7.8l4-2.2M12 14.1l4 2.2 4-2.2M8 7.8V12M16 16.3v4.2M13.5 10.5l1.5 1.5"/></svg></button>
     <button class="btn" id="bTodo" aria-label="Mostrar todo"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/></svg></button>
     <button class="btn" id="bBorrar" aria-label="Borrar medidas"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button>
     <hr>
@@ -333,6 +342,12 @@ kbd{font:600 13px var(--f);padding:3px 8px;border-radius:7px;background:rgba(127
   <div class="ov chip-v glass" id="vel"><span class="hud-m"><small id="velM">A pie</small><b id="velV" class="num">0 km/h</b></span><span class="hud-k solo-mouse" id="hudK"></span><button class="hud-x solo-mouse" id="hudX" aria-label="Ocultar teclas">×</button></div>
   <div class="ov mapa glass" id="mapa" title="Mapa: toca para ir"><canvas id="mapaC"></canvas><span>Mapa</span></div>
   <div class="ov plano choques glass" id="pChoques" hidden aria-label="Interferencias del modelo"><h3>Interferencias <small><span id="chN">0</span> encontradas · pipe rack</small></h3><div class="pinfo" id="chInfo" aria-live="polite"></div><div class="chbot"><button class="btn sec" id="chAnt">← Anterior</button><button class="btn" id="chSig">Siguiente →</button><button class="btn sec" id="chX" aria-label="Salir del visualizador">Salir</button></div><ul class="plista" id="chLista"></ul><p class="chnota">Detección automática sobre el modelo BIM: compara ejes y diámetros de tuberías, vigas, columnas y bandejas. Valores aproximados.</p></div>
+  <div id="taEti" hidden></div>
+  <div class="ov plano taller glass" id="pTaller" hidden aria-label="Despiece de la pala"><h3>Despiece de la pala <small>Arrastra para girar</small></h3>
+    <div class="tasep"><label for="taSep">Separar piezas</label><input type="range" id="taSep" min="0" max="1" step=".01" value="0"><button class="btn" id="taArmar">Separar</button></div>
+    <div class="chbot"><button class="btn sec" id="taGiro" aria-pressed="false">Girar solo</button><button class="btn sec" id="taColor" aria-pressed="false">Color por conjunto</button><button class="btn" id="taX">Salir</button></div>
+    <div class="pinfo tainfo" id="taInfo" aria-live="polite"></div><ul class="plista" id="taLista"></ul>
+    <p class="chnota">Datos de catálogo del fabricante para el modelo 4100XPC. Medidas tomadas del modelo 3D, aproximadas.</p></div>
   <div class="ov plano glass" id="plano" hidden aria-label="Plano de la faena"><h3>Plano de la faena <small>Toca un elemento</small></h3><canvas id="planoC"></canvas><div class="pinfo" id="pInfo" aria-live="polite"></div><ul class="plista" id="pLista"></ul></div>
   <div class="ov joy glass solo-tactil" id="joy"><i></i></div>
   <div class="ov alt solo-tactil" id="alt" hidden><button class="btn glass" id="bSube" aria-label="Subir">▲</button><button class="btn glass" id="bBaja" aria-label="Bajar">▼</button></div>
