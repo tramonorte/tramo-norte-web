@@ -146,6 +146,7 @@ export function iniciar({ usuario, guardar, obs, modelos, activos }) {
   };
 
   // ---------- avatares y torres de iluminación ----------
+  const FAENA = new Set(); // la faena de ejemplo: se oculta cuando el usuario recorre su propio modelo
   const yo = trabajador(), auto = camioneta(), dr = dron();
   scene.add(yo, auto, dr); if (location.search.includes("depurar")) window.tnAuto = auto;
   // el trabajador realista (modelo propio con rig) reemplaza al de figuras simples cuando termina de cargar
@@ -224,13 +225,13 @@ export function iniciar({ usuario, guardar, obs, modelos, activos }) {
       }
       geo.computeVertexNormals();
       const suelo = new THREE.Mesh(geo, matTierra(W / 12, L / 12, 0xd6c8ae)); suelo.material.polygonOffset = true; suelo.material.polygonOffsetFactor = -1;
-      suelo.position.copy(PL); suelo.rotation.y = MODELO.rot; suelo.receiveShadow = true; suelo.userData.suelo = 'Terreno del pipe rack'; scene.add(suelo); suelos.push(suelo);
+      suelo.position.copy(PL); suelo.rotation.y = MODELO.rot; suelo.receiveShadow = true; suelo.userData.suelo = 'Terreno del pipe rack'; scene.add(suelo); FAENA.add(suelo); suelos.push(suelo);
       // modelo
       const prog = $('prog'); prog.hidden = false; prog.textContent = 'Cargando el pipe rack…';
       const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
       const url = await (window.TN_GLB || MODELO.url);
       const gl = await new Promise((res, rej) => loader.load(url, res, e => { if (e.total) prog.textContent = `Cargando el pipe rack ${Math.round(e.loaded / e.total * 100)} %`; }, rej));
-      const wrap = modeloWrap = new THREE.Group(); wrap.add(gl.scene); wrap.position.set(PL.x, MESETA + (g.base || 0), PL.z); wrap.rotation.y = MODELO.rot; scene.add(wrap); wrap.updateMatrixWorld(true);
+      const wrap = modeloWrap = new THREE.Group(); wrap.add(gl.scene); wrap.position.set(PL.x, MESETA + (g.base || 0), PL.z); wrap.rotation.y = MODELO.rot; scene.add(wrap); FAENA.add(wrap); wrap.updateMatrixWorld(true);
       const caja = new THREE.Box3(), b = new THREE.Box3();
       agregarApoyos(gl.scene, g.apoyos || []);
       gl.scene.traverse(o => {
@@ -261,7 +262,7 @@ export function iniciar({ usuario, guardar, obs, modelos, activos }) {
       const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
       const url = await (window.TN_PERFO || '../models/perforadora.glb'); const gl = await new Promise((res, rej) => loader.load(url, res, undefined, rej));
       const o = gl.scene; o.scale.setScalar(13); o.rotation.y = .5; // ~13 m de largo
-      const w = new THREE.Group(); w.add(o); scene.add(w); w.updateMatrixWorld(true);
+      const w = new THREE.Group(); w.add(o); scene.add(w); FAENA.add(w); w.updateMatrixWorld(true);
       const b0 = new THREE.Box3().setFromObject(w), x = -262, z = -448;
       w.position.set(x - (b0.min.x + b0.max.x) / 2, sueloEn(x, z) - b0.min.y, z - (b0.min.z + b0.max.z) / 2); w.updateMatrixWorld(true);
       o.traverse(m => { if (!m.isMesh) return; m.castShadow = m.receiveShadow = true; if (!m.geometry.attributes.normal) m.geometry.computeVertexNormals();
@@ -290,7 +291,7 @@ export function iniciar({ usuario, guardar, obs, modelos, activos }) {
         q.puestos.forEach(([x, z, rot], i) => {
           const o = copias[i]; o.rotation.y = rot;
           // los modelos vienen con la base en y=0 y centrados: se apoyan en el terreno del punto
-          o.position.set(x, sueloEn(x, z), z); scene.add(o); o.updateMatrixWorld(true);
+          o.position.set(x, sueloEn(x, z), z); scene.add(o); FAENA.add(o); o.updateMatrixWorld(true);
           o.traverse(m => { if (!m.isMesh) return; m.castShadow = m.receiveShadow = true; m.material = m.material.clone();
             m.userData = { grupo: 'equipo', label: q.nombre, base: m.material.color.clone(), eq, sinChoque: q.sinChoque, mat: m.material.name && !/^(base|\.|AM115|Material)/.test(m.material.name) ? m.material.name : '' };
             eq.meshes.push(m); piezas.push(m); });
@@ -314,7 +315,7 @@ export function iniciar({ usuario, guardar, obs, modelos, activos }) {
       for (const m of mallas) {
         const im = new THREE.InstancedMesh(m.geometry, m.material, pts.length); im.castShadow = true; im.receiveShadow = true;
         pts.forEach(([x, z], i) => { q.setFromEuler(e.set(0, i * 1.7, 0)); M.compose(V(x, sueloEn(x, z) + .952 * k, z), q, V(k, k, k)).multiply(m.matrixWorld); im.setMatrixAt(i, M); });
-        im.computeBoundingSphere(); im.userData = { grupo: 'cono', label: 'Cono de seguridad', base: m.material.color.clone() }; scene.add(im);
+        im.computeBoundingSphere(); im.userData = { grupo: 'cono', label: 'Cono de seguridad', base: m.material.color.clone() }; scene.add(im); FAENA.add(im);
       }
     } catch (e) { console.warn('Conos no disponibles', e); }
   }
@@ -378,7 +379,7 @@ export function iniciar({ usuario, guardar, obs, modelos, activos }) {
       const cs = partes.map(p => p[1].getCenter(V())), med = V(...['x', 'y', 'z'].map(a => cs.map(c => c[a]).sort((p, q) => p - q)[cs.length >> 1]));
       const foco = new THREE.Box3(); partes.forEach((p, i) => { if (cs[i].distanceTo(med) < 25) foco.union(p[1]); });
       const c = foco.getCenter(V()); gs.position.set(-c.x, -foco.min.y, -c.z);
-      wrap.position.copy(PALA_POS); wrap.rotation.y = PALA_ROT; scene.add(wrap); wrap.updateMatrixWorld(true);
+      wrap.position.copy(PALA_POS); wrap.rotation.y = PALA_ROT; scene.add(wrap); FAENA.add(wrap); wrap.updateMatrixWorld(true);
       // piezas sueltas lejos de la pala (aparejos de la maniobra: cadenas, gatas) quedan fuera del recorrido
       partes.forEach(([m], i) => { if (cs[i].distanceTo(med) < 25) piezas.push(m); else m.visible = false; });
       const caja = new THREE.Box3(); partes.forEach((p, i) => { if (cs[i].distanceTo(med) < 25) caja.expandByObject(p[0]); });
@@ -772,21 +773,38 @@ export function iniciar({ usuario, guardar, obs, modelos, activos }) {
   { const ma = location.hash.match(/activo=([^&]+)/); if (ma && ACT) setTimeout(() => ACT.abrirEnlace(decodeURIComponent(ma[1])), 1500); }
   // ---------- modelo propio: el usuario sube su IFC / FBX / GLB y lo recorre con todas las herramientas (propio.js) ----------
   const SITIO = V(330, MESETA, -380); // meseta libre al oriente de la explanada
-  let PROPIO = null;
+  let PROPIO = null, faenaOculta = false;
+  // con un modelo propio abierto se BORRA la faena de ejemplo (pala, pipe rack, equipos, torres): plataforma limpia,
+  // libera memoria de video y solo trabaja el modelo del usuario. Para volver a la faena se recarga la página.
+  const tirar = o => o.traverse(c => { c.geometry?.dispose?.(); for (const m of [].concat(c.material || [])) { for (const v of Object.values(m)) if (v?.isTexture) v.dispose(); m.dispose?.(); } });
+  function borrarFaena() {
+    faenaOculta = true; let hubo = false;
+    for (const o of [...FAENA, ...torres]) {
+      if (!o.parent) continue; hubo = true;
+      const de = new Set(); o.traverse(c => de.add(c));
+      for (let i = piezas.length - 1; i >= 0; i--) if (de.has(piezas[i])) piezas.splice(i, 1);
+      for (let i = suelos.length - 1; i >= 0; i--) if (de.has(suelos[i])) suelos.splice(i, 1);
+      o.parent.remove(o); tirar(o);
+    }
+    for (const k of Object.keys(conjuntos)) if (k !== 'propio') { delete conjuntos[k]; hubo = true; }
+    if (hubo) { rehacerSolidos(); armarEtiquetas(); }
+  }
+  // lo que aún se estaba descargando también se borra apenas llega
+  setInterval(() => { if (faenaOculta) borrarFaena(); }, 2000);
   function quitarPropio() {
     if (!PROPIO) return; if (REV?.R.on) modoRevision(false); if (ACT?.A.on) modoActivos(false);
     scene.remove(PROPIO.grupo);
     for (const m of PROPIO.piezas) { const i = piezas.indexOf(m); if (i >= 0) piezas.splice(i, 1); m.geometry.dispose(); m.material.dispose(); }
-    delete conjuntos.propio; PROPIO = null; rehacerSolidos(); armarEtiquetas(); $('ppQuitar').hidden = true;
+    delete conjuntos.propio; PROPIO = null; rehacerSolidos(); armarEtiquetas(); $('ppQuitar').hidden = true; $('ppFaena').hidden = !faenaOculta;
   }
   async function abrirPropio(file, guardarlo) {
     const est = $('ppEstado'), prog = $('prog'), av = t => { est.textContent = t; prog.hidden = false; prog.textContent = t; };
     try {
       const r = await cargarModeloPropio(file, { sitio: V(SITIO.x, sueloEn(SITIO.x, SITIO.z), SITIO.z), unidad: $('ppUnid').value, avance: av });
       quitarPropio(); marcar([]); if (rayosX) ponerRayos(false);
-      PROPIO = r; scene.add(r.grupo); piezas.push(...r.piezas);
+      PROPIO = r; scene.add(r.grupo); piezas.push(...r.piezas); borrarFaena();
       conjuntos.propio = { caja: new THREE.Box3().setFromObject(r.grupo), nombre: 'Tu modelo · ' + r.nombre.replace(/\.[^.]+$/, ''), lejos: 3000 };
-      rehacerSolidos(); armarEtiquetas(); prog.hidden = true; $('ppQuitar').hidden = false;
+      rehacerSolidos(); armarEtiquetas(); prog.hidden = true; $('ppQuitar').hidden = false; $('ppFaena').hidden = false;
       est.textContent = `Abierto: ${r.n} elementos · ${fmt(r.tam.x, 1)} × ${fmt(r.tam.z, 1)} × ${fmt(r.tam.y, 1)} m.`;
       $('dPropio').hidden = true; if (destino) salirDestino(); ponerModo('dron', true); irA('propio');
       aviso(`Tu modelo está en la meseta (${r.n} elementos). Usa las herramientas como en el resto de la faena; la revisión (R) lo ordena por nivel.`, 5000);
@@ -829,6 +847,7 @@ export function iniciar({ usuario, guardar, obs, modelos, activos }) {
   };
   $('bPropio').onclick = () => { $('dPropio').hidden = false; $('ppEstado').textContent = ''; verHabilitado(); listarModelos(); };
   $('ppCerrar').onclick = () => $('dPropio').hidden = true;
+  $('ppFaena').onclick = () => { location.hash = ''; location.reload(); };
   $('ppQuitar').onclick = () => { quitarPropio(); aviso('Quitaste tu modelo de la escena. Sigue guardado en tu cuenta.', 2200); };
   $('ppArchivo').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f && habilitado) abrirPropio(f, true); };
   { const z = $('ppZona'); z.addEventListener('dragover', e => { e.preventDefault(); z.classList.add('sobre'); }); z.addEventListener('dragleave', () => z.classList.remove('sobre'));
@@ -869,7 +888,7 @@ export function iniciar({ usuario, guardar, obs, modelos, activos }) {
   let etiquetas = [];
   function armarEtiquetas() {
     etiquetas.forEach(e => e.el.remove());
-    etiquetas = Object.entries(conjuntos).map(([k, c]) => { const el = document.createElement('div'); el.className = 'eti glass' + (c.alto ? ' chica' : ''); el.onclick = () => { if (destino) elegirPlano(k); }; $('etis').appendChild(el); const p = c.caja.getCenter(V()); p.y = c.caja.max.y + (c.alto || 2); return { el, p, c, k }; });
+    etiquetas = Object.entries(conjuntos).filter(([k]) => !faenaOculta || k === 'propio').map(([k, c]) => { const el = document.createElement('div'); el.className = 'eti glass' + (c.alto ? ' chica' : ''); el.onclick = () => { if (destino) elegirPlano(k); }; $('etis').appendChild(el); const p = c.caja.getCenter(V()); p.y = c.caja.max.y + (c.alto || 2); return { el, p, c, k }; });
     try { if (destino) armarPlano(); } catch (e) { } // al arrancar la vista general aún no existe
   }
   armarEtiquetas();
@@ -884,7 +903,7 @@ export function iniciar({ usuario, guardar, obs, modelos, activos }) {
 
   // ---------- ir a ----------
   function irA(q) {
-    let p1, y1, t1;
+    let p1, y1, t1; if (q !== 'propio' && faenaOculta) { aviso('La faena de ejemplo se quitó para trabajar solo con tu modelo. Para volver, usa "Volver a la faena de ejemplo" en Tu propio modelo.', 4000); return; }
     if (q === 'general') { ponerModo('dron', true); p1 = V(0, 85, 150); y1 = 0; t1 = -.5; }
     else if (q === 'planta') { p1 = V(-112, 0, PL.z + 12); p1.y = sueloEn(p1.x, p1.z) + (P.modo === 'dron' ? 30 : 0); y1 = -1.12; t1 = P.modo === 'dron' ? -.25 : .1; if (P.modo === 'auto') AUTO.pos.copy(p1); }
     else {

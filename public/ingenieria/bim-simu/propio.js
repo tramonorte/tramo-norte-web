@@ -79,10 +79,15 @@ async function leer3d(buf, ext) {
   if (ext === 'fbx') { const { FBXLoader } = await import('three/addons/loaders/FBXLoader.js'); raiz = new FBXLoader().parse(buf, ''); }
   else { const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'); const { MeshoptDecoder } = await import('three/addons/libs/meshopt_decoder.module.js'); const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder); raiz = (await l.parseAsync(buf, '')).scene; }
   raiz.updateMatrixWorld(true);
-  const grupo = new THREE.Group(), piezas = [], tipos = {}; let n = 0;
+  const grupo = new THREE.Group(), piezas = [], tipos = {}; let n = 0, tri = 0;
   const mallas = []; raiz.traverse(o => { if (o.isMesh) mallas.push(o); });
   for (const o of mallas) {
-    const geo = o.geometry.clone(); geo.applyMatrix4(o.matrixWorld); if (!geo.attributes.normal) geo.computeVertexNormals();
+    // los GLB comprimidos traen posiciones y normales cuantizadas (enteros normalizados o entrelazados):
+    // se pasan a Float32 antes de moverlas, si no quedan recortadas a ±1 (el modelo se ve como un cubo)
+    const geo = new THREE.BufferGeometry(); if (o.geometry.index) geo.setIndex(o.geometry.index.clone());
+    for (const [k, a] of Object.entries(o.geometry.attributes)) geo.setAttribute(k, plano(a));
+    geo.applyMatrix4(o.matrixWorld); if (!geo.attributes.normal) geo.computeVertexNormals();
+    tri += geo.index ? geo.index.count / 3 : geo.attributes.position.count / 3;
     const om = Array.isArray(o.material) ? o.material[0] : o.material, col = om?.color ? om.color.clone() : new THREE.Color(0xb0b4b8);
     const mt = new THREE.MeshStandardMaterial({ color: col, map: om?.map || null, roughness: .7, metalness: .05, side: THREE.DoubleSide, transparent: (om?.opacity ?? 1) < .99, opacity: om?.opacity ?? 1 });
     const nombre = (o.name || o.parent?.name || 'Elemento').replace(/_/g, ' ').trim(), tipo = nombre.split(/[:\[(]/)[0].trim().slice(0, 60) || 'Elemento';
@@ -90,8 +95,11 @@ async function leer3d(buf, ext) {
     m.userData = { grupo: 'propio', label: nombre.slice(0, 90), tipo, nombre, nivel: '', guid: '', disc: discDeNombre(nombre + ' ' + (om?.name || '')), mat: om?.name || '' };
     grupo.add(m); piezas.push(m); tipos[tipo] = (tipos[tipo] || 0) + 1; n++;
   }
-  return { grupo, piezas, n, tipos };
+  // modelos muy grandes (federados de millones de triángulos) sin sombras propias: el recorrido va mucho más fluido
+  if (tri > 1.5e6) for (const m of piezas) m.castShadow = false;
+  return { grupo, piezas, n, tipos, tri };
 }
+const plano = a => { const n = a.count, s = a.itemSize, f = new Float32Array(n * s), g = ['getX', 'getY', 'getZ', 'getW']; for (let i = 0; i < n; i++) for (let j = 0; j < s; j++) f[i * s + j] = a[g[j]](i); return new THREE.BufferAttribute(f, s); };
 
 const UNIDAD = { m: 1, cm: .01, mm: .001, ft: .3048, in: .0254 };
 // lee el archivo, lo escala a metros, lo deja sobre el suelo en el sitio indicado y devuelve sus piezas
