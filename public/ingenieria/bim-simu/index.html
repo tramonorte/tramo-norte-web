@@ -20,7 +20,7 @@
    LAYOUT: acceso a sangre con tarjeta de vidrio; simulador sin bordes con paneles de vidrio en las esquinas. */
 :root{--f:"Century Gothic",CenturyGothic,"URW Gothic","URW Gothic L",AppleGothic,Poppins,Questrial,sans-serif;--ink:#1d1d1f;--mute:#6e6e73;--bg:#f5f5f7;--blue:#0071e3;--amb:#ffb020;
 --glass:rgba(255,255,255,.62);--shadow:0 10px 40px rgba(0,0,0,.14),0 1px 2px rgba(0,0,0,.06);--blur:saturate(180%) blur(22px);color-scheme:light}
-[data-tema=oscuro]{--ink:#eef1f4;--mute:#9aa4ae;--bg:#0e1013;--blue:#b9c6d2;--glass:rgba(40,47,54,.62);--shadow:0 10px 40px rgba(0,0,0,.5),0 1px 2px rgba(0,0,0,.3);color-scheme:dark}
+[data-tema=oscuro]{--ink:#eef1f4;--mute:#9aa4ae;--bg:#0e1013;--blue:#b9c6d2;--glass:rgba(26,30,35,.8);--shadow:0 10px 40px rgba(0,0,0,.5),0 1px 2px rgba(0,0,0,.3);color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 var(--f);-webkit-font-smoothing:antialiased;overflow-x:clip}
 h1,h2,h3{font-weight:700;letter-spacing:-.02em;line-height:1.06;margin:0;text-wrap:balance}
@@ -141,6 +141,14 @@ body.en-simu .tn-cab,body.en-simu #acceso,body.en-simu .franja,body.en-simu .tn-
 #pTaller{background:rgba(255,255,255,.22);-webkit-backdrop-filter:blur(22px) saturate(1.7);backdrop-filter:blur(22px) saturate(1.7);box-shadow:0 18px 50px rgba(30,40,55,.16),inset 0 1px 0 rgba(255,255,255,.55),inset 0 0 22px rgba(255,255,255,.22)}
 #pTaller .pinfo{background:rgba(255,255,255,.26);box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
 #pTaller .plista button:hover,#pTaller .plista button[aria-current=true]{background:rgba(255,255,255,.42)}
+/* modo oscuro: los paneles quedan oscuros aunque detrás haya cielo o el estudio blanco del despiece */
+[data-tema=oscuro] .glass{box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.08)}
+[data-tema=oscuro] #pTaller{background:rgba(26,30,35,.8);box-shadow:0 18px 50px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.08)}
+[data-tema=oscuro] #pTaller .pinfo,[data-tema=oscuro] .plano .pinfo{background:rgba(255,255,255,.06);box-shadow:none}
+[data-tema=oscuro] #pTaller .plista button:hover,[data-tema=oscuro] #pTaller .plista button[aria-current=true]{background:rgba(255,255,255,.1)}
+[data-tema=oscuro] .taeti{background:rgba(26,30,35,.75);color:#eef1f4}
+[data-tema=oscuro] .rvchips button,[data-tema=oscuro] .ackpi button,[data-tema=oscuro] .achist li,[data-tema=oscuro] .acreg{background:rgba(255,255,255,.08)}
+[data-tema=oscuro] .chbot .btn:not(.sec){background:#e6ebf0;color:#0e1013}[data-tema=oscuro] .chbot .btn.sec{background:rgba(255,255,255,.1)}
 .taeti.tenue{opacity:.45}.tapz{pointer-events:none;background:rgba(29,29,31,.82);color:#fff;padding:5px 12px}.tanota{font-size:12px;margin:6px 0 0!important}
 #simu.en-foto>.ov:not(#pFoto):not(#toast),#simu.en-foto #etis{display:none!important}
 .foto{left:50%;bottom:22px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:10px 12px 10px 18px;border-radius:999px;font-size:13.5px;white-space:nowrap}
