@@ -909,7 +909,7 @@ export function iniciar({ usuario, guardar, obs, modelos, activos }) {
     else {
       const c = conjuntos[q]; if (!c) { aviso('La pala aún se está cargando.'); return; }
       const ctr = c.caja.getCenter(V()), s = c.caja.getSize(V()), dist = Math.max(s.x, s.z) * .75 + 10;
-      const dir = V(0 - ctr.x, 0, 62 - ctr.z).normalize(); p1 = ctr.clone().addScaledVector(dir, dist); p1.y = sueloEn(p1.x, p1.z) + (P.modo === 'dron' ? Math.max(8, s.y * .7) : 0); if (P.modo === 'auto') AUTO.pos.copy(p1);
+      const dir = V(0 - ctr.x, 0, 62 - ctr.z).normalize(); p1 = ctr.clone().addScaledVector(dir, dist); p1.y = sueloEn(p1.x, p1.z) + (P.modo === 'dron' ? Math.max(8, s.y * .7, q === 'propio' ? Math.max(s.x, s.z) * .3 : 0) : 0); if (P.modo === 'auto') AUTO.pos.copy(p1);
       if (P.modo !== 'dron') { while (choca(p1.x, p1.z, .6) && dist < 200) p1.addScaledVector(dir, 2); }
       const to = ctr.clone().sub(p1); y1 = Math.atan2(-to.x, -to.z); t1 = P.modo === 'dron' ? -.25 : .08;
     }
