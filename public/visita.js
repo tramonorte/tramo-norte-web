@@ -76,13 +76,15 @@
       var h = a.getAttribute('href') || '', det = /wa\.me|whatsapp/i.test(h) ? 'whatsapp' : /^mailto:/i.test(h) ? 'correo' : /^tel:/i.test(h) ? 'telefono' : /instagram|facebook|tiktok|linkedin/i.test(h) ? 'red social' : ''
       if (det) enviar({ tipo: 'contacto', ruta: ruta(), detalle: det })
     }, true)
+    var ultimoEnvio = 0 // un formulario que además abre WhatsApp es un solo contacto
     document.addEventListener('submit', function (e) {
       var f = e.target; if (f.hasAttribute && f.hasAttribute('data-nocontacto')) return
+      ultimoEnvio = Date.now()
       var n = (f.getAttribute('aria-label') || f.getAttribute('name') || f.className || 'formulario').toString().slice(0, 60)
       enviar({ tipo: 'contacto', ruta: ruta(), detalle: 'formulario: ' + n })
     }, true)
     // los botones que abren WhatsApp por código (window.open) también cuentan
     var abrirV = window.open
-    window.open = function (u) { try { if (/wa\.me|whatsapp/i.test(String(u))) enviar({ tipo: 'contacto', ruta: ruta(), detalle: 'whatsapp' }) } catch (e) {} return abrirV.apply(this, arguments) }
+    window.open = function (u) { try { if (/wa\.me|whatsapp/i.test(String(u)) && Date.now() - ultimoEnvio > 3000) enviar({ tipo: 'contacto', ruta: ruta(), detalle: 'whatsapp' }) } catch (e) {} return abrirV.apply(this, arguments) }
   } catch (e) {}
 })()
