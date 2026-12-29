@@ -1,5 +1,5 @@
 'use client'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import Bomba3D from './Bomba3D'
 
 // Tarifas SUPUESTAS (CLP neto por m², modelación LOD 300, obra residencial).
@@ -106,6 +106,14 @@ export default function Cotizador() {
   const [c, setC] = useState({ nombre: '', empresa: '', correo: '', telefono: '' })
   const [enviado, setEnviado] = useState(false)
 
+  // Embudo del cotizador en el contador de visitas: "empezó" una sola vez y "solicitud" con lo elegido (sin datos personales)
+  const empezo = useRef(false)
+  const alUsar = () => {
+    if (empezo.current) return
+    empezo.current = true
+    window.tnVisita?.('cotizador: empezó')
+  }
+
   const alternar = (lista, fijar, id) => fijar(lista.includes(id) ? lista.filter((x) => x !== id) : [...lista, id])
   const r = useMemo(() => calcular({ obra, m2, disc, lod, trab, plazo, base }), [obra, m2, disc, lod, trab, plazo, base])
   const campo = (k) => (e) => setC({ ...c, [k]: e.target.value })
@@ -144,6 +152,7 @@ export default function Cotizador() {
       origen: 'tramonorte.cl/ingenieria/cotizador',
     })
     fetch(HOJA_URL, { method: 'POST', mode: 'no-cors', body: datos, keepalive: true }).catch(() => {})
+    window.tnVisita?.(`cotizador: solicitud · ${OBRAS.find((x) => x.id === obra).nombre} · ${miles(m2)} m² · ${LODS.find((x) => x.id === lod).nombre}`)
     setEnviado(true)
     window.open(`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(lineas.join('\n'))}`, '_blank')
   }
@@ -166,7 +175,7 @@ export default function Cotizador() {
       </header>
 
       <div className="cot-grilla">
-        <div className="cot-pasos">
+        <div className="cot-pasos" onClickCapture={alUsar} onChangeCapture={alUsar}>
           <div className="burbuja cot-paso">
             <h2><b>1</b> Tipo de obra</h2>
             <div className="cot-chips">
